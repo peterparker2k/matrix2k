@@ -4,6 +4,9 @@
 
 //#include "screensave.h"
 #include "Bob.h"
+#include <climits>
+#include <algorithm>
+#include <string.h>
 #include "Screen.h"
 #include "../ScreensaverApp.h"
 
@@ -19,6 +22,11 @@ CScreen::CScreen(int xw, int yh)
 	Width	=	xw;
 	int Mem	=	Width*Height;
 	m_ptrMemory = new int[Mem];
+	m_ptrShown  = new int[Mem];
+	for (int i=0;i<Mem;i++) m_ptrShown[i]=-1;	// force full first paint
+	m_backDC=NULL; m_backBmp=NULL; m_backOld=NULL;
+	m_backBits=NULL; m_fontBits=NULL; m_fontW=m_fontH=0;
+	m_iCursor_X=m_iCursor_Y=-1;
 	SetCrypto(false);				//Wenn Crypto , dann erzeugt V/Print nur seltsame Zeichen auf dem Screen..
 	Clear();
 	UpdateArea= new RECT();
@@ -31,7 +39,10 @@ CScreen::CScreen(int xw, int yh)
 
 CScreen::~CScreen()
 {
-	delete m_ptrMemory;
+	delete[] m_ptrMemory;
+	delete[] m_ptrShown;
+	delete[] m_fontBits;
+	if (m_backDC){ SelectObject(m_backDC,m_backOld); DeleteObject(m_backBmp); DeleteDC(m_backDC); }
 	Width=0;
 	Height=0;
 }
@@ -114,49 +125,103 @@ void CScreen::Scroll(int Line)
 	}
 }
 
+// Converts the sprite sheet to a plain 32bpp array once and creates the
+// off-screen buffer. Glyphs are then copied with memcpy instead of one GDI
+// BitBlt per character onto the screen (which was ~21000 calls/frame at 4K).
+bool CScreen::initRenderer(HWND wnd, HDC spriteDC)
+{
+	HBITMAP spr=(HBITMAP)GetCurrentObject(spriteDC, OBJ_BITMAP);
+	BITMAP bm;
+	if (!spr || !GetObject(spr,sizeof(bm),&bm)) return false;
+	m_fontW=bm.bmWidth; m_fontH=bm.bmHeight;
+
+	BITMAPINFO bi; ZeroMemory(&bi,sizeof(bi));
+	bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+	bi.bmiHeader.biWidth=m_fontW;
+	bi.bmiHeader.biHeight=-m_fontH;		// top-down
+	bi.bmiHeader.biPlanes=1;
+	bi.bmiHeader.biBitCount=32;
+	bi.bmiHeader.biCompression=BI_RGB;
+	m_fontBits=new DWORD[m_fontW*m_fontH];
+	// the bitmap is selected into spriteDC; GetDIBits wants it deselected
+	HBITMAP tmp=CreateCompatibleBitmap(spriteDC,1,1);
+	HGDIOBJ old=SelectObject(spriteDC,tmp);
+	GetDIBits(spriteDC,spr,0,m_fontH,m_fontBits,&bi,DIB_RGB_COLORS);
+	SelectObject(spriteDC,old);
+	DeleteObject(tmp);
+
+	HDC dc=GetDC(wnd);
+	bi.bmiHeader.biWidth=Width*CHARWIDTH;
+	bi.bmiHeader.biHeight=-(Height*CHARHEIGHT);
+	m_backBmp=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,(void**)&m_backBits,NULL,0);
+	m_backDC=CreateCompatibleDC(dc);
+	ReleaseDC(wnd,dc);
+	if (!m_backBmp || !m_backDC) return false;
+	m_backOld=SelectObject(m_backDC,m_backBmp);
+	return true;
+}
+
+inline void CScreen::blitGlyph(int cx, int cy, int sx, int sy)
+{
+	if (sx<0 || sy<0 || sx+CHARWIDTH>m_fontW || sy+CHARHEIGHT>m_fontH) return;
+	const int stride=Width*CHARWIDTH;
+	DWORD* dst=m_backBits + (cy*CHARHEIGHT)*stride + cx*CHARWIDTH;
+	const DWORD* src=m_fontBits + sy*m_fontW + sx;
+	for (int r=0;r<CHARHEIGHT;r++){
+		memcpy(dst,src,CHARWIDTH*sizeof(DWORD));
+		dst+=stride; src+=m_fontW;
+	}
+}
+
 void CScreen::ShowScreen(CBob* Letter, CBob* Cursor, int screen_index)
 {
-	long iTimeStart=timeGetTime();
+	if (!m_backDC && !initRenderer(Letter->destination, Letter->sourceDC))
+		return;
 
-    std::vector<RECT*> toShow;
+	std::vector<RECT*> toShow;
+	if (screen_index<0){
+		toShow = monitor_dimensions;
+	}else {
+		toShow.push_back(monitor_dimensions[screen_index]);
+	}
 
-    if (screen_index<0){
-        toShow = monitor_dimensions;
-    }else {
-        toShow.push_back(monitor_dimensions[screen_index]);
-    }
-    for(auto mon_rect:toShow){
-        RECT clippedUpdate = clipRectangle(*UpdateArea, *mon_rect);
+	HDC dc=GetDC(Letter->destination);
+	for(auto mon_rect:toShow){
+		RECT r = clipRectangle(*UpdateArea, *mon_rect);
+		r.right=std::min<LONG>(r.right,Width);
+		r.bottom=std::min<LONG>(r.bottom,Height);
+		if (r.left>=r.right || r.top>=r.bottom) continue;
 
-        HDC dc=GetDC(Letter->destination);
-        int* DisplayMem = m_ptrMemory ;
-        int character;
-        int xpos, ypos;
-        DisplayMem+=clippedUpdate.top*Width + clippedUpdate.left;
-        for (int i=clippedUpdate.top; i<clippedUpdate.bottom;i+=1)
-        {
-            for (int a=clippedUpdate.left; a<clippedUpdate.right;a+=1)
-            {
-                character=*DisplayMem++;
-                xpos=((character>>2)%40)*CHARWIDTH;
-                ypos=( (character & 0x03)*3 + (character/160) )*CHARHEIGHT;
-
-                Letter->SetSrcRect(xpos,ypos,xpos+CHARWIDTH, ypos+CHARHEIGHT);
-                if (m_iCursor_X==a && m_iCursor_Y==i)
-                    Cursor->Show(dc, CHARWIDTH*a,CHARHEIGHT*i);
-                else
-                    Letter->Show(dc, CHARWIDTH*a,CHARHEIGHT*i);
-            }
-            DisplayMem+=(Width - clippedUpdate.right + clippedUpdate.left);
-        }
-
-        // FPS Counter..
-        long iTimeEnd=timeGetTime()-iTimeStart;
-        char message[50];
-        wsprintf(message,"elapsed Time: %d", iTimeEnd);
-        //TextOut(dc,100+clippedUpdate.left*CHARWIDTH,100+clippedUpdate.top*CHARHEIGHT,message, strlen(message));
-        ReleaseDC(Letter->destination, dc);
-    }
+		// bounding box of changed cells
+		int dl=INT_MAX, dt=INT_MAX, dr=-1, db=-1;
+		for (int i=r.top; i<r.bottom; i++){
+			int* mem  = m_ptrMemory + i*Width;
+			int* shown= m_ptrShown  + i*Width;
+			for (int a=r.left; a<r.right; a++){
+				int character=mem[a];
+				bool isCursor=(m_iCursor_X==a && m_iCursor_Y==i);
+				// the cursor animates, so its cell is always redrawn
+				int key = isCursor ? (int)(0x40000000 | Cursor->ActualFrame) : character;
+				if (shown[a]==key) continue;
+				shown[a]=key;
+				if (isCursor){
+					blitGlyph(a,i,Cursor->BobRect.left,Cursor->BobRect.top);
+				}else{
+					int xpos=((character>>2)%40)*CHARWIDTH;
+					int ypos=((character & 0x03)*3 + (character/160))*CHARHEIGHT;
+					blitGlyph(a,i,xpos,ypos);
+				}
+				if (a<dl) dl=a; if (a>dr) dr=a;
+				if (i<dt) dt=i; if (i>db) db=i;
+			}
+		}
+		if (dr<0) continue;		// nothing changed on this monitor
+		GdiFlush();
+		BitBlt(dc, dl*CHARWIDTH, dt*CHARHEIGHT,
+		       (dr-dl+1)*CHARWIDTH, (db-dt+1)*CHARHEIGHT,
+		       m_backDC, dl*CHARWIDTH, dt*CHARHEIGHT, SRCCOPY);
+	}
+	ReleaseDC(Letter->destination, dc);
 }
 
 int CScreen::Translate(int Zeichen)

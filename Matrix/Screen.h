@@ -45,6 +45,16 @@ public:
 
 private:
 	int* m_ptrMemory;
+	// --- fast renderer: off-screen 32bpp buffer + dirty-cell tracking ---
+	int*      m_ptrShown;      // what is currently in the back buffer per cell
+	HDC       m_backDC;
+	HBITMAP   m_backBmp;
+	HGDIOBJ   m_backOld;
+	DWORD*    m_backBits;      // Width*CHARWIDTH x Height*CHARHEIGHT, top-down
+	DWORD*    m_fontBits;      // sprite sheet as 32bpp, top-down
+	int       m_fontW, m_fontH;
+	bool      initRenderer(HWND wnd, HDC spriteDC);
+	void      blitGlyph(int cx, int cy, int sx, int sy);
 protected:
 	RECT* UpdateArea;
 	std::vector<RECT*> monitor_dimensions;
