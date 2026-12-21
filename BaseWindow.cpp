@@ -161,7 +161,7 @@ return retVal;
 
 LRESULT CALLBACK BaseWindow::staticWndProc(HWND hwnd,  UINT uMsg,   WPARAM wParam,  LPARAM lParam )
 {
-	BaseWindow *w = (BaseWindow *) GetWindowLong(hwnd, GWL_USERDATA);
+	BaseWindow *w = (BaseWindow *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
 // It should be valid, assert so
 // Redirect messages to the window procedure of the associated window
 return w->windowProc(hwnd, uMsg, wParam, lParam);
@@ -174,7 +174,7 @@ LRESULT CALLBACK BaseWindow::CBTHook(int code,   WPARAM wParam,  LPARAM lParam )
 	}
 	std::pair<BaseWindow *, HHOOK> *p = (std::pair<BaseWindow *, HHOOK> *) LPCBT_CREATEWND(lParam)->lpcs->lpCreateParams;
 	if (p && p->first!=NULL) {
-		SetWindowLong((HWND) wParam, GWL_USERDATA, (long) p->first);
+		SetWindowLongPtr((HWND) wParam, GWLP_USERDATA, (LONG_PTR) p->first);
 		p->first = NULL;
 	}
 	if (p)

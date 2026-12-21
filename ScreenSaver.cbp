@@ -22,10 +22,11 @@
 					<Add option="-D_MBCS" />
 				</Compiler>
 				<Linker>
-					<Add option="-static-libgcc" />
-					<Add library="C:\ldo\apps\CodeBlocks\MinGW\lib\libkernel32.a" />
-					<Add library="C:\ldo\apps\CodeBlocks\MinGW\lib\libuser32.a" />
-					<Add library="C:\ldo\apps\CodeBlocks\MinGW\lib\libwinmm.a" />
+					<Add option="-static" />
+					<Add library="kernel32" />
+					<Add library="user32" />
+					<Add library="winmm" />
+					<Add library="gdi32" />
 				</Linker>
 			</Target>
 			<Target title="Win32 Debug">
@@ -44,10 +45,11 @@
 					<Add option="-D_MBCS" />
 				</Compiler>
 				<Linker>
-					<Add option="-static-libgcc" />
-					<Add library="C:\ldo\apps\CodeBlocks\MinGW\lib\libkernel32.a" />
-					<Add library="C:\ldo\apps\CodeBlocks\MinGW\lib\libuser32.a" />
-					<Add library="C:\ldo\apps\CodeBlocks\MinGW\lib\libwinmm.a" />
+					<Add option="-static" />
+					<Add library="kernel32" />
+					<Add library="user32" />
+					<Add library="winmm" />
+					<Add library="gdi32" />
 				</Linker>
 			</Target>
 		</Build>

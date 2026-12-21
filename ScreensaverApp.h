@@ -38,8 +38,8 @@ private:
 	bool isSingleInstance();
 	static std::vector<MonitorInfo*> vecDisplays;
 	void initialize();
-	static BOOL CALLBACK DialogProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
-	static bool CALLBACK MonitorEnum(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData);
+	static INT_PTR CALLBACK DialogProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+	static BOOL CALLBACK MonitorEnum(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData);
 	static bool isInitialized;
 	int InterpreteCommandLine();
 	HWND parentHwnd;

@@ -138,7 +138,7 @@ void ScreensaverApp::initialize()
 
 	BOOL	blnCloneMode=CRegistry::MatrixShow[REGISTRY_CLONE];
 
-	EnumDisplayMonitors(GetDC(NULL),NULL,(MONITORENUMPROC) MonitorEnum, (long)&blnCloneMode);
+	EnumDisplayMonitors(GetDC(NULL),NULL,MonitorEnum, (LPARAM)&blnCloneMode);
 
 	SetCursor(NULL);
 
@@ -147,7 +147,7 @@ void ScreensaverApp::initialize()
 void initDlg(HWND hDlg);
 void readDlg(HWND hDlg);
 
-BOOL ScreensaverApp::DialogProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
+INT_PTR CALLBACK ScreensaverApp::DialogProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
 	BOOL retval=0;
 	switch (uMsg)
@@ -206,7 +206,7 @@ BOOL ScreensaverApp::DialogProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPar
 }
 
 
-bool ScreensaverApp::MonitorEnum(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData)
+BOOL CALLBACK ScreensaverApp::MonitorEnum(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData)
 {
 	MonitorInfo* tmp=new MonitorInfo();
 	tmp->hMonitor=hMonitor;
@@ -285,7 +285,7 @@ int ScreensaverApp::InterpreteCommandLine()
 			comLine++;
 			while(*comLine==' ' || *comLine==':')
 				comLine++;
-			parentHwnd=(HWND)atoi(comLine);			// the parent window
+			parentHwnd=(HWND)(INT_PTR)_atoi64(comLine);			// the parent window
       		ScrMode = SS_MODE_PREVIEW;
 		}else if (*comLine=='s' || *comLine=='S')	// 6th: S show the screensaver
 		{
@@ -298,14 +298,14 @@ int ScreensaverApp::InterpreteCommandLine()
 			if(*comLine == 0)
 				parentHwnd = GetForegroundWindow();
 			else
-				parentHwnd = (HWND)atoi(comLine);			// here is the parent Window
+				parentHwnd = (HWND)(INT_PTR)_atoi64(comLine);			// here is the parent Window
 			ScrMode = SS_MODE_CONFIG;
 		}else if(*comLine=='a' || *comLine=='A')	// 8 th this is the password Window
 		{
 			comLine++;
 			while(*comLine==' ' || *comLine==':')
 				comLine++;
-			parentHwnd = (HWND)atoi(comLine);
+			parentHwnd = (HWND)(INT_PTR)_atoi64(comLine);
 			ScrMode = SS_MODE_PASSWORD;
 		} else
 			return -1;
