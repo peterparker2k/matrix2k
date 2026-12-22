@@ -27,6 +27,10 @@
 #define REGISTRY_MSG_ORIG	10
 #define REGISTRY_ACT_TIME	11
 #define REGISTRY_MTX_GLITCH	12
+#define REGISTRY_FLARES		13
+
+#define FACE_SECONDS_MIN	20
+#define FACE_SECONDS_MAX	600
 
 
 class CRegistry  
@@ -36,9 +40,14 @@ public:
 	const static std::string strOrig1;
 	const static std::string strOrig2;
 
-	static int MatrixShow[13] ;
+	static int MatrixShow[14] ;
 	static char * TelNo;
 	static std::string FacePoints;	// Faces camera points "x,y,r;x,y,r;..." in picture pixels
+	static int FaceMode;		// FACE_MODE_MIXED / _PAN / _ZOOM
+	static int FaceTilt;		// camera banks into curves
+	static int FaceSeconds;		// time until the clearing rain starts
+	static int FaceHoldMs;		// pause on each point
+	static void InitFaceDefaults();
 	static char* Message;
 	static void InitDefaults();
 	static void WriteRegistry();

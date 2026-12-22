@@ -4,6 +4,7 @@
 //
 #define IDI_ICON                        101
 #define IDD_DIALOG                      102
+#define IDD_FACES                       104
 #define LOGO_01                         103
 #define IDB_SPRITES                     105
 #define ID_SOUND_DIAL                   115
@@ -22,6 +23,7 @@
 #define IDC_ACT_TIME                    1010
 #define IDC_MTX_GLITCH                  1011
 #define IDC_FACES                       1012
+#define IDC_FLARES                      1013
 #define ID_OK                           1017
 #define IDC_PHONE                       1022
 #define IDC_MESSAGE                     1023
@@ -30,6 +32,14 @@
 #define IDC_EDIT                        1029
 #define ID_CANCEL                       1030
 #define IDC_TELNO                       1031
+#define IDC_GITHUB                      1032
+#define IDC_FACE_EDITOR                 1040
+#define IDC_FACE_MODE                   1041
+#define IDC_FACE_TILT                   1042
+#define IDC_FACE_SECONDS                1043
+#define IDC_FACE_HOLD                   1044
+#define IDC_FACE_PREVIEW                1045
+#define IDC_FACE_DEFAULT                1046
 
 // Next default values for new objects
 // 
@@ -37,7 +47,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        122
 #define _APS_NEXT_COMMAND_VALUE         40001
-#define _APS_NEXT_CONTROL_VALUE         1014
+#define _APS_NEXT_CONTROL_VALUE         1050
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

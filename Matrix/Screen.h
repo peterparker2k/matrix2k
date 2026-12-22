@@ -51,6 +51,7 @@ public:
 	int GetIntensity(int x, int y);
 	void SetLevel(int x, int y, int level);		// 0..LEVELS-1
 	int GetLevel(int x, int y);
+	static DWORD LevelColour(int level, int grey);	// colour of a glyph pixel, grey 0..15
 	void AddChar(int x,int y,int wert);
 	int m_iCursor_Y;
 	int m_iCursor_X;
@@ -84,7 +85,18 @@ private:
 	int       m_fontW, m_fontH;
 	bool      initRenderer(HWND wnd, HDC spriteDC);
 	void      blitGlyph(int cx, int cy, int glyph, int level);
+	RECT      m_flareArea;     // cells lit by flares in the previous frame
+	RECT      flareCells();    // cells covered by the current flares
+	void      blendFlares(const RECT& cells);
 protected:
+	// a streak of light over one text row, added to the picture for one frame only
+	struct Flare {
+		int   row;
+		float x;				// brightest point, in pixels
+		float left, right;		// reach to both sides, in pixels
+		float strength;			// 0..1
+	};
+	std::vector<Flare> m_flares;
 	RECT* UpdateArea;
 	std::vector<RECT*> monitor_dimensions;
 	bool IsVisible(int x, int y);

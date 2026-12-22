@@ -2,6 +2,8 @@
 //
 //////////////////////////////////////////////////////////////////////
 #include "ScreensaverApp.h"
+#include "FacesPage.h"
+#include <shellapi.h>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -118,9 +120,7 @@ int ScreensaverApp::run()
 
 		break;
 		case	SS_MODE_CONFIG:		// the configDlg will be shown...
-			retVal=DialogBox(GetModuleHandle(NULL),MAKEINTRESOURCE(IDD_DIALOG),parentHwnd,DialogProc);
-			if (retVal==-1)
-				retVal=GetLastError();
+			retVal=showSettings();
 		break;
 		default:
 			return MessageBox(NULL,"No Screensaver-Mode Found","Screensaver",MB_OK);
@@ -147,21 +147,144 @@ void ScreensaverApp::initialize()
 void initDlg(HWND hDlg);
 void readDlg(HWND hDlg);
 
+static bool s_settingsOk=false;		// OK was pressed
+
+// width/height of what the show covers: all screens together in Virtual mode,
+// the biggest screen in Clone mode
+float facesAspect()
+{
+	std::vector<MonitorInfo*> displays=ScreensaverApp::getDisplays();
+	RECT all={0,0,0,0};
+	float bestArea=0, aspect=16/9.0f;
+	for (unsigned int i=0;i<displays.size();i++){
+		RECT m=displays[i]->rcMonitor;		// left, top, width, height
+		if (m.right<=0 || m.bottom<=0) continue;
+		if ((float)m.right*m.bottom>bestArea){
+			bestArea=(float)m.right*m.bottom;
+			aspect=(float)m.right/m.bottom;
+		}
+		RECT r={m.left,m.top,m.left+m.right,m.top+m.bottom};
+		UnionRect(&all,&all,&r);
+	}
+	if (CRegistry::MatrixShow[REGISTRY_VIRTUAL] && all.bottom>all.top)
+		aspect=(float)(all.right-all.left)/(all.bottom-all.top);
+	return aspect;
+}
+
+// The settings are a property sheet with the tabs "General" and "Faces".
+int ScreensaverApp::showSettings()
+{
+	// loaded by hand, so the project needs no extra library
+	typedef INT_PTR (WINAPI *PROPSHEETFUNC)(LPCPROPSHEETHEADERA);
+	HMODULE lib=LoadLibrary("comctl32.dll");
+	PROPSHEETFUNC sheet= lib ? (PROPSHEETFUNC)(void*)GetProcAddress(lib,"PropertySheetA") : NULL;
+	if (!sheet)
+		return GetLastError();
+	registerFaceEditor();
+
+	PROPSHEETPAGEA page[2];
+	ZeroMemory(page,sizeof(page));
+	for (int i=0;i<2;i++){
+		page[i].hInstance=GetModuleHandle(NULL);
+	}
+	page[0].pszTemplate=MAKEINTRESOURCEA(IDD_DIALOG);
+	page[0].pfnDlgProc=DialogProc;
+	page[1].pszTemplate=MAKEINTRESOURCEA(IDD_FACES);
+	page[1].pfnDlgProc=FacesPageProc;
+
+	// pages one by one: this works with every version (size) of the structure
+	typedef HPROPSHEETPAGE (WINAPI *CREATEPAGEFUNC)(LPCPROPSHEETPAGEA);
+	CREATEPAGEFUNC createPage=(CREATEPAGEFUNC)(void*)GetProcAddress(lib,"CreatePropertySheetPageA");
+	if (!createPage)
+		return GetLastError();
+	HPROPSHEETPAGE handle[2];
+	for (int i=0;i<2;i++){
+		page[i].dwSize=PROPSHEETPAGEA_V1_SIZE;
+		handle[i]=createPage(&page[i]);
+		if (!handle[i])
+			return GetLastError();
+	}
+
+	PROPSHEETHEADERA head;
+	ZeroMemory(&head,sizeof(head));
+	head.dwSize=PROPSHEETHEADERA_V1_SIZE;
+	head.dwFlags=PSH_NOAPPLYNOW|PSH_USEICONID;
+	head.hwndParent=parentHwnd;
+	head.hInstance=GetModuleHandle(NULL);
+	head.pszIcon=MAKEINTRESOURCEA(IDI_ICON);
+	head.pszCaption="The Matrix Screensaver Configuration";
+	head.nPages=2;
+	head.phpage=handle;
+
+	s_settingsOk=false;
+	INT_PTR result=sheet(&head);
+	if (result==-1)
+		return GetLastError();
+	if (s_settingsOk)
+		CRegistry::WriteRegistry();
+	return 0;
+}
+
 INT_PTR CALLBACK ScreensaverApp::DialogProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
+	static HFONT linkFont=NULL;
 	BOOL retval=0;
 	switch (uMsg)
     {
 	case WM_INITDIALOG:
 		{
 			initDlg(hDlg);
+			// the GitHub address looks like a link: same font, underlined
+			LOGFONT lf;
+			HFONT font=(HFONT)SendMessage(hDlg,WM_GETFONT,0,0);
+			if (font && GetObject(font,sizeof(lf),&lf)){
+				lf.lfUnderline=TRUE;
+				linkFont=CreateFontIndirect(&lf);
+				SendDlgItemMessage(hDlg,IDC_GITHUB,WM_SETFONT,(WPARAM)linkFont,TRUE);
+			}
 		}break;
+	case WM_DESTROY:
+		if (linkFont) DeleteObject(linkFont);
+		linkFont=NULL;
+		break;
+	case WM_CTLCOLORSTATIC:
+		if ((HWND)lParam==GetDlgItem(hDlg,IDC_GITHUB)){
+			// let the page paint its background as usual, only change the text colour
+			INT_PTR brush=(INT_PTR)DefWindowProc(hDlg,uMsg,wParam,lParam);
+			SetTextColor((HDC)wParam,RGB(0,0,238));
+			SetBkMode((HDC)wParam,TRANSPARENT);
+			return brush;
+		}
+		break;
+	case WM_SETCURSOR:
+		if ((HWND)wParam==GetDlgItem(hDlg,IDC_GITHUB)){
+			SetCursor(LoadCursor(NULL,IDC_HAND));
+			SetWindowLongPtr(hDlg,DWLP_MSGRESULT,TRUE);
+			return TRUE;
+		}
+		break;
 	case WM_COMMAND:
 			HWND tmp;
       switch (LOWORD(wParam))
       {
+				case IDC_GITHUB:
+					if (HIWORD(wParam)==STN_CLICKED){
+						char url[128];		// the label is the address
+						GetDlgItemText(hDlg,IDC_GITHUB,url,sizeof(url));
+						ShellExecute(hDlg,"open",url,NULL,NULL,SW_SHOWNORMAL);
+					}
+					return TRUE;
 				case ID_DEFAULT:
-					CRegistry::InitDefaults();
+					{
+						// this tab only: the route has its own button on the Faces tab
+						std::string points=CRegistry::FacePoints;
+						int mode=CRegistry::FaceMode, tilt=CRegistry::FaceTilt;
+						int seconds=CRegistry::FaceSeconds, hold=CRegistry::FaceHoldMs;
+						CRegistry::InitDefaults();
+						CRegistry::FacePoints=points;
+						CRegistry::FaceMode=mode; CRegistry::FaceTilt=tilt;
+						CRegistry::FaceSeconds=seconds; CRegistry::FaceHoldMs=hold;
+					}
 					initDlg(hDlg);
 					return TRUE;
 				case IDC_CODE:
@@ -194,14 +317,21 @@ INT_PTR CALLBACK ScreensaverApp::DialogProc(HWND hDlg, UINT uMsg, WPARAM wParam,
 					EnableWindow(tmp,CRegistry::MatrixShow[REGISTRY_PHONE]);
 					return false;
 				break;
-					case IDOK:
-						readDlg(hDlg);
-						CRegistry::WriteRegistry();
-			    case IDCANCEL:
-		        EndDialog(hDlg, wParam);
-		        retval=TRUE;
-      }
-    }
+			}
+			break;
+	case WM_NOTIFY:
+		switch (((NMHDR*)lParam)->code)
+		{
+		case PSN_KILLACTIVE:		// the Faces tab needs the current Clone/Virtual choice
+			readDlg(hDlg);
+			break;
+		case PSN_APPLY:
+			readDlg(hDlg);
+			s_settingsOk=true;
+			break;
+		}
+		break;
+	}
 	return retval;
 }
 
@@ -324,6 +454,7 @@ void initDlg(HWND hDlg)
 	CheckDlgButton(hDlg, IDC_MESSAGE,	CRegistry::MatrixShow[REGISTRY_MESSAGE]);
 	CheckDlgButton(hDlg, IDC_CODE ,		CRegistry::MatrixShow[REGISTRY_CODE]);
 	CheckDlgButton(hDlg, IDC_FACES ,	CRegistry::MatrixShow[REGISTRY_FACE]);
+	CheckDlgButton(hDlg, IDC_FLARES ,	CRegistry::MatrixShow[REGISTRY_FLARES]);
 	CheckDlgButton(hDlg, IDC_SFX ,		CRegistry::MatrixShow[REGISTRY_SFX]);
 
 	SendDlgItemMessage(hDlg, IDC_TELNO,EM_SETREADONLY,!CRegistry::MatrixShow[REGISTRY_PHONE],0);
@@ -375,6 +506,7 @@ void readDlg(HWND hDlg)
 	CRegistry::MatrixShow[REGISTRY_MESSAGE]	=IsDlgButtonChecked(hDlg, IDC_MESSAGE)==BST_CHECKED? true:false;
 	CRegistry::MatrixShow[REGISTRY_CODE]	=IsDlgButtonChecked(hDlg, IDC_CODE )==BST_CHECKED? true:false;
 	CRegistry::MatrixShow[REGISTRY_FACE]	=IsDlgButtonChecked(hDlg, IDC_FACES)==BST_CHECKED? true:false;
+	CRegistry::MatrixShow[REGISTRY_FLARES]	=IsDlgButtonChecked(hDlg, IDC_FLARES)==BST_CHECKED? true:false;
 
 	CRegistry::MatrixShow[REGISTRY_CLONE]			=IsDlgButtonChecked(hDlg, IDC_CLONE)			==BST_CHECKED? true:false;
 	CRegistry::MatrixShow[REGISTRY_VIRTUAL]		=IsDlgButtonChecked(hDlg, IDC_VIRTUAL)		==BST_CHECKED? true:false;

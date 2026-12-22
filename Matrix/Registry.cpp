@@ -7,11 +7,29 @@
 //////////////////////////////////////////////////////////////////////
 // Konstruktion/Destruktion
 //////////////////////////////////////////////////////////////////////
-int CRegistry::MatrixShow[13]={TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, FALSE, FALSE, TRUE, TRUE, TRUE};
+int CRegistry::MatrixShow[14]={TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, FALSE, FALSE, TRUE, TRUE, TRUE, TRUE};
 char* CRegistry::Message="Default Message";
 char* CRegistry::TelNo="00";
 #define FACEPOINTS_DEFAULT "46,58,40;129,60,40;229,62,32"
 std::string CRegistry::FacePoints=FACEPOINTS_DEFAULT;
+int CRegistry::FaceMode=0;
+int CRegistry::FaceTilt=1;
+int CRegistry::FaceSeconds=90;
+int CRegistry::FaceHoldMs=1500;
+
+// reads a number; keeps the current value if it is missing or out of range
+static void readNumber(HKEY key, const char* name, int& value, int lo, int hi)
+{
+	DWORD val=0, type=0, size=sizeof(val);
+	if (RegQueryValueEx(key,name,0,&type,(LPBYTE)&val,&size)==ERROR_SUCCESS && type==REG_DWORD
+	    && (int)val>=lo && (int)val<=hi)
+		value=(int)val;
+}
+static void writeNumber(HKEY key, const char* name, int value)
+{
+	DWORD val=value;
+	RegSetValueEx(key,name,0,REG_DWORD,(CONST BYTE*)&val,sizeof(val));
+}
 const std::string CRegistry::strOrig1="Hello ";
 const std::string CRegistry::strOrig2="...\r\nThe Matrix has you...\r\nFollow the white rabbit\r\nKnock, knock, ";
 
@@ -52,10 +70,15 @@ bool CRegistry::ReadRegistry()
 	MatrixShow[REGISTRY_FACE]=(BOOL)val;
 	{
 		char pts[512]; DWORD n=sizeof(pts)-1;
-		if (RegQueryValueEx(sKey,"FACE_POINTS",0,&valType,(LPBYTE)pts,&n)==ERROR_SUCCESS && valType==REG_SZ && n>1){
-			pts[n]=0; FacePoints=pts;
+		if (RegQueryValueEx(sKey,"FACE_POINTS",0,&valType,(LPBYTE)pts,&n)==ERROR_SUCCESS && valType==REG_SZ && n>0){
+			pts[n]=0; FacePoints=pts;		// an empty list is allowed: only the whole picture
 		}
 	}
+	readNumber(sKey,"FLARES",MatrixShow[REGISTRY_FLARES],0,1);
+	readNumber(sKey,"FACE_MODE",FaceMode,0,2);
+	readNumber(sKey,"FACE_TILT",FaceTilt,0,1);
+	readNumber(sKey,"FACE_SECONDS",FaceSeconds,FACE_SECONDS_MIN,FACE_SECONDS_MAX);
+	readNumber(sKey,"FACE_HOLD",FaceHoldMs,0,20000);
 	valSize	=	sizeof(val);
 
 	result	=	RegQueryValueEx(sKey,"CLONE",0,&valType, (LPBYTE)&val, &valSize);
@@ -128,6 +151,11 @@ void CRegistry::WriteRegistry()
 	val=MatrixShow[REGISTRY_FACE];
 	RegSetValueEx(sKey, "FACE",0,REG_DWORD, (CONST BYTE*) &val, sizeof(val));
 	RegSetValueEx(sKey, "FACE_POINTS",0,REG_SZ, (CONST BYTE*) FacePoints.c_str(), FacePoints.size()+1);
+	writeNumber(sKey,"FLARES",MatrixShow[REGISTRY_FLARES]);
+	writeNumber(sKey,"FACE_MODE",FaceMode);
+	writeNumber(sKey,"FACE_TILT",FaceTilt);
+	writeNumber(sKey,"FACE_SECONDS",FaceSeconds);
+	writeNumber(sKey,"FACE_HOLD",FaceHoldMs);
 	val=MatrixShow[REGISTRY_SFX];
 	RegSetValueEx(sKey, "SFX",0,REG_DWORD, (CONST BYTE*) &val, sizeof(val));
 
@@ -153,6 +181,15 @@ void CRegistry::WriteRegistry()
 	RegCloseKey(sKey);
 }
 
+void CRegistry::InitFaceDefaults()
+{
+	FacePoints=FACEPOINTS_DEFAULT;
+	FaceMode=0;
+	FaceTilt=1;
+	FaceSeconds=90;
+	FaceHoldMs=1500;
+}
+
 void CRegistry::InitDefaults()
 {
 	MatrixShow[REGISTRY_SFX]	=true;
@@ -161,7 +198,7 @@ void CRegistry::InitDefaults()
 	MatrixShow[REGISTRY_MESSAGE]=true;
 	MatrixShow[REGISTRY_CODE]	=true;
 	MatrixShow[REGISTRY_FACE]	=true;
-	FacePoints=FACEPOINTS_DEFAULT;
+	InitFaceDefaults();
 
 	MatrixShow[REGISTRY_CLONE]	=true;
 	MatrixShow[REGISTRY_VIRTUAL]	=false;
@@ -170,6 +207,7 @@ void CRegistry::InitDefaults()
 	MatrixShow[REGISTRY_MSG_ORIG]	=true;
 	MatrixShow[REGISTRY_ACT_TIME]	=false;
 	MatrixShow[REGISTRY_MTX_GLITCH]	=false;
+	MatrixShow[REGISTRY_FLARES]	=true;
 
 	std::string str="Neo";
 	std::string strTmp=strOrig1;

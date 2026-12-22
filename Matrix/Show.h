@@ -10,6 +10,7 @@
 #endif // _MSC_VER > 1000
 
 #include "Screen.h"
+#include "FaceCamera.h"
 #include "MatrixGlitch.h"	// Added by ClassView
 
 class Show : public CScreen
@@ -42,30 +43,32 @@ private:
 	CStringLine *m_ptrLines;
 	bool m_rainRunning;				// false: the next rain show starts with an empty screen
 	void startRain();				// lets the rain begin at the top, if it is not running yet
+	// --- flares on typed text ---
+	void flareLine(int row, int left, int len, int total);	// call per frame for the line being typed
+	void flareFrame();				// turns the state below into this frame's flares
+	void flareReset();
+	int   m_flRow, m_flLeft, m_flLen;	// line being typed and how much of it was there
+	float m_flGlow;					// short flare at the cursor, 1 = just typed
+	int   m_swRow, m_swLeft, m_swTotal;	// long flare sweeping over a finished line
+	DWORD m_swStart;				// 0 = none
 	// --- Faces show ---
 	void initFaces();
 	void renderFaces();				// camera view of the picture -> m_faceLevel
-	// camera
-	struct FacePoint { float x,y,w; };	// centre and view width in picture px
-	std::vector<FacePoint> m_points;
+	FaceCamera m_cam;				// camera on its route over the picture
 	float* m_pic;					// picture, contrast-stretched, 0..1
 	float* m_dither;				// per-frame work buffer
-	float m_wFull;					// view width that shows the whole picture
-	int   m_seg;					// current move: from m_points[m_seg] to the next
-	DWORD m_segStart;
-	float m_segDur;					// ms incl. hold
-	bool  m_segZoom;				// zoom move (van Wijk & Nuij) or plain pan
-	float m_zRho, m_zR0, m_zU1, m_zS;	// zoom move parameters
-	float m_camX, m_camY, m_camW, m_camAngle;
-	float m_tiltVx, m_tiltAx;		// tilt: smoothed screen velocity / acceleration
-	DWORD m_tiltLast;
-	float m_tiltLastX;				// camera x of the previous frame, per screen
-	DWORD m_segPaused;				// ms into the current move when the last run ended
-	void startSegment(DWORD now, bool chooseType=true);
-	void updateCamera(DWORD now);
 	int  drawRainColumn(int x);		// one column of the code rain incl. its bright head; returns rows redrawn
 	unsigned char* m_faceLevel;		// per cell: 0 = black, 1..LEVELS = glyph level+1
 	unsigned char* m_faceGlyph;		// per cell: fixed Matrix glyph of the picture
+	unsigned char* m_faceDense;		// per cell: a denser glyph for spots too bright for the first one
+	bool* m_faceUseDense;			// per cell: the denser glyph is in use
+	int PictureGlyph(int i) { return m_faceUseDense[i] ? m_faceDense[i] : m_faceGlyph[i]; }
+	void pickGlyphs(int i);
+	// glyph brightness table: average light of each glyph, 0 = black, 1..LEVELS = level+1
+	float m_glyphLight[MATRIX_GLYPHS][LEVELS+1];
+	float m_meanLight[LEVELS+1];	// average over all glyphs: the brightness the picture aims for
+	std::vector<int> m_denseGlyphs;	// glyphs that can show the brightest spots
+	void initGlyphTable(const DWORD* sheet, int sheetW);
 	unsigned char* m_faceShown;		// per cell: already revealed by the rain
 	float* m_wipeY;					// clear phase: row of the clearing drop per column
 	float* m_wipeSpeed;

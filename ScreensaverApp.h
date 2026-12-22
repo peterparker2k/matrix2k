@@ -42,6 +42,7 @@ private:
 	static BOOL CALLBACK MonitorEnum(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData);
 	static bool isInitialized;
 	int InterpreteCommandLine();
+	int showSettings();
 	HWND parentHwnd;
 protected:
 	int iScreensaverMode;

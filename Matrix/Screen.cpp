@@ -6,6 +6,7 @@
 #include "Bob.h"
 #include <climits>
 #include <algorithm>
+#include <math.h>
 #include <string.h>
 #include "Screen.h"
 #include "../ScreensaverApp.h"
@@ -27,6 +28,7 @@ CScreen::CScreen(int xw, int yh)
 	m_backDC=NULL; m_backBmp=NULL; m_backOld=NULL;
 	m_backBits=NULL; m_fontBits=NULL; m_fontW=m_fontH=0;
 	m_iCursor_X=m_iCursor_Y=-1;
+	SetRectEmpty(&m_flareArea);
 	SetCrypto(false);				//Wenn Crypto , dann erzeugt V/Print nur seltsame Zeichen auf dem Screen..
 	Clear();
 	UpdateArea= new RECT();
@@ -143,6 +145,13 @@ static const unsigned char s_gradient[32][3]={	// R,G,B
 static const int s_levelPeak[LEVELS]={ 16, 32, 48, 64, 80, 96, 112, 128,
                                        149, 160, 176, 198, 208, 224, 240, 254 };
 
+DWORD CScreen::LevelColour(int level, int grey)
+{
+	int t=(grey*s_levelPeak[level]*31 + 15*255/2)/(15*255);	// 0..31
+	const unsigned char* c=s_gradient[t];
+	return (c[0]<<16)|(c[1]<<8)|c[2];
+}
+
 // Reads the 16-grey glyph area of sprites.bmp once, generates LEVELS coloured
 // glyph sets from the gradient and creates the off-screen buffer.
 // Glyphs are then copied with memcpy instead of one GDI BitBlt per character.
@@ -173,11 +182,8 @@ bool CScreen::initRenderer(HWND wnd, HDC spriteDC)
 	m_fontBits=new DWORD[m_fontW*m_fontH];
 	for (int l=0;l<LEVELS;l++){
 		DWORD lut[16];
-		for (int g=0;g<16;g++){
-			int t=(g*s_levelPeak[l]*31 + 15*255/2)/(15*255);	// 0..31
-			const unsigned char* c=s_gradient[t];
-			lut[g]=(c[0]<<16)|(c[1]<<8)|c[2];
-		}
+		for (int g=0;g<16;g++)
+			lut[g]=LevelColour(l,g);
 		DWORD* dst=m_fontBits + l*FONT_H*FONT_W;
 		for (int y=0;y<FONT_H;y++){
 			const DWORD* src=grey + y*bm.bmWidth;
@@ -215,6 +221,58 @@ inline void CScreen::blitGlyph(int cx, int cy, int glyph, int level)
 	}
 }
 
+RECT CScreen::flareCells()
+{
+	RECT all; SetRectEmpty(&all);
+	for (size_t n=0;n<m_flares.size();n++){
+		const Flare& f=m_flares[n];
+		RECT c;
+		c.left  =std::max(0,(int)floorf((f.x-f.left)/CHARWIDTH));
+		c.right =std::min(Width,(int)floorf((f.x+f.right)/CHARWIDTH)+1);
+		c.top   =f.row;
+		c.bottom=f.row+1;
+		if (f.row>=0 && f.row<Height && c.left<c.right)
+			UnionRect(&all,&all,&c);
+	}
+	return all;
+}
+
+// Adds the light of the flares to the freshly drawn glyphs: white in the
+// middle, falling off to green like the bars of the old sprite sheet. The light
+// is weighted by the glyph pixels, so the text itself flares up; only a faint
+// glow falls on the black around it.
+void CScreen::blendFlares(const RECT& cells)
+{
+	const int stride=Width*CHARWIDTH;
+	for (size_t n=0;n<m_flares.size();n++){
+		const Flare& f=m_flares[n];
+		if (f.row<cells.top || f.row>=cells.bottom) continue;
+		int x0=std::max((int)(f.x-f.left), (int)cells.left*CHARWIDTH);
+		int x1=std::min((int)(f.x+f.right),(int)cells.right*CHARWIDTH);
+		for (int x=x0;x<x1;x++){
+			float d= x<f.x ? (f.x-x)/f.left : (x-f.x)/f.right;	// 0 in the middle .. 1 at the end
+			if (d>=1) continue;
+			float core=std::max(0.0f,std::min(1.0f,(0.3f-d)/0.1f));	// white part
+			float fall=std::min(1.0f,(1-d)/0.75f);
+			fall*=fall;
+			float g=255*fall*f.strength;
+			float r=255*core*f.strength;
+			float b=std::max(r,0.42f*g);
+			DWORD* p=m_backBits + f.row*CHARHEIGHT*stride + x;
+			for (int y=0;y<CHARHEIGHT;y++, p+=stride){
+				int pr=(*p>>16)&0xFF, pg=(*p>>8)&0xFF, pb=*p&0xFF;
+				float glow=0.12f*(1-fabsf(2*y-CHARHEIGHT+1.0f)/CHARHEIGHT);
+				float text=std::min(1.0f,pg/128.0f);
+				float w=std::min(1.0f,text+glow);		// the glow beside the text stays green
+				pr=std::min(255,(int)(pr+r*text));
+				pg=std::min(255,(int)(pg+g*w));
+				pb=std::min(255,(int)(pb+b*text+0.42f*g*(w-text)));
+				*p=(pr<<16)|(pg<<8)|pb;
+			}
+		}
+	}
+}
+
 void CScreen::ShowScreen(CBob* Letter, CBob* Cursor, int screen_index)
 {
 	if (!m_backDC && !initRenderer(Letter->destination, Letter->sourceDC))
@@ -227,9 +285,18 @@ void CScreen::ShowScreen(CBob* Letter, CBob* Cursor, int screen_index)
 		toShow.push_back(monitor_dimensions[screen_index]);
 	}
 
+	// cells under a flare, now or in the last frame, have to be drawn afresh
+	RECT lit=flareCells(), again, area;
+	UnionRect(&again,&lit,&m_flareArea);
+	m_flareArea=lit;
+	for (int i=again.top;i<again.bottom;i++)
+		for (int a=again.left;a<again.right;a++)
+			m_ptrShown[a+i*Width]=-2;
+	UnionRect(&area,UpdateArea,&again);
+
 	HDC dc=GetDC(Letter->destination);
 	for(auto mon_rect:toShow){
-		RECT r = clipRectangle(*UpdateArea, *mon_rect);
+		RECT r = clipRectangle(area, *mon_rect);
 		r.right=std::min<LONG>(r.right,Width);
 		r.bottom=std::min<LONG>(r.bottom,Height);
 		if (r.left>=r.right || r.top>=r.bottom) continue;
@@ -261,6 +328,7 @@ void CScreen::ShowScreen(CBob* Letter, CBob* Cursor, int screen_index)
 			}
 		}
 		if (dr<0) continue;		// nothing changed on this monitor
+		blendFlares(r);
 		GdiFlush();
 		BitBlt(dc, dl*CHARWIDTH, dt*CHARHEIGHT,
 		       (dr-dl+1)*CHARWIDTH, (db-dt+1)*CHARHEIGHT,

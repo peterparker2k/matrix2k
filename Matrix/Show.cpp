@@ -23,6 +23,7 @@ Show::Show(int w, int h) : CScreen(w,h)
 	m_ptrLines = new CStringLine[Width];
 	for (int x=0; x<Width;x++)
 		m_ptrLines[x].SetHeight(Height);
+	flareReset();
 	m_rainRunning=false;
 	intPause=iShowType=0;
 	ResetPrintManager();
@@ -33,18 +34,15 @@ Show::Show(int w, int h) : CScreen(w,h)
 	m_faceLevel=new unsigned char[cells];
 	m_dither=new float[cells];
 	m_pic=NULL;
-	m_seg=0; m_segStart=0; m_segDur=0; m_segZoom=false;
-	m_camX=m_camY=m_camW=m_camAngle=0;
-	m_tiltVx=m_tiltAx=0; m_tiltLast=0;
-	m_segPaused=0;
 	m_faceGlyph=new unsigned char[cells];
+	m_faceDense=new unsigned char[cells];
+	m_faceUseDense=new bool[cells];
 	m_faceShown=new unsigned char[cells];
 	m_wipeY=new float[Width];
 	m_wipeSpeed=new float[Width];
 	m_facesStart=0;
 	m_facesClearing=false;
 	m_facesDone=false;
-	m_tiltLastX=0;
 	initFaces();
 }
 
@@ -55,6 +53,8 @@ Show::~Show()
 	delete[] m_dither;
 	delete[] m_pic;
 	delete[] m_faceGlyph;
+	delete[] m_faceDense;
+	delete[] m_faceUseDense;
 	delete[] m_faceShown;
 	delete[] m_wipeY;
 	delete[] m_wipeSpeed;
@@ -177,7 +177,7 @@ bool Show::ShowTheMatrix(bool timeout)
 	if (timeout){
 		if (iTimer==-1)
 			iTimer=timeGetTime();
-		if (timeGetTime()-iTimer>12000)
+		if (timeGetTime()-iTimer>120000)
 		{
 			iTimer=-1;
 			Print(0,0,"");
@@ -189,6 +189,68 @@ bool Show::ShowTheMatrix(bool timeout)
 		return false;
 	}
 	SetCrypto(false);
+}
+
+//###################### Flares ###############################
+// Racing light on the typed text: a short flare right behind the cursor while
+// characters appear, and a long one that sweeps over a line once it is finished.
+
+#define FLARE_SWEEP		600		// ms for the long flare to cross a line
+
+void Show::flareReset()
+{
+	m_flRow=m_flLeft=m_flLen=-1;
+	m_flGlow=0;
+	m_swStart=0;
+}
+
+void Show::flareLine(int row, int left, int len, int total)
+{
+	if (row!=m_flRow || left!=m_flLeft || len<m_flLen){		// another line
+		if (row==m_swRow) m_swStart=0;		// it replaces the text under the sweep
+		m_flRow=row; m_flLeft=left; m_flLen=0;
+	}
+	if (len>m_flLen){
+		m_flGlow=1;
+		if (len==total){
+			m_swRow=row; m_swLeft=left; m_swTotal=total;
+			m_swStart=timeGetTime() | 1;		// never 0
+		}
+	}
+	m_flLen=len;
+}
+
+void Show::flareFrame()
+{
+	if (!CRegistry::MatrixShow[REGISTRY_FLARES]) return;
+	if (m_flGlow>0.04f){
+		// it stretches and flickers a little, and leaves a short afterglow to the left
+		Flare f;
+		float stretch=0.85f+(rand()%31)/100.0f;
+		f.row=m_flRow;
+		f.x=(m_flLeft+m_flLen-0.5f)*CHARWIDTH;
+		f.left=5.5f*CHARWIDTH*stretch;
+		f.right=1.5f*CHARWIDTH*stretch;
+		f.strength=m_flGlow*(0.85f+(rand()%16)/100.0f);
+		m_flares.push_back(f);
+		m_flGlow*=0.8f;
+	}
+	if (m_swStart!=0){
+		float u=(timeGetTime()-m_swStart)/(float)FLARE_SWEEP;
+		if (u>=1)
+			m_swStart=0;
+		else{
+			// from just before the line to just behind it
+			Flare f;
+			float reach=6.5f*CHARWIDTH*(0.9f+(rand()%21)/100.0f);
+			f.row=m_swRow;
+			f.x=(m_swLeft-4+(m_swTotal+8)*u)*CHARWIDTH;
+			f.left=reach*1.2f;
+			f.right=reach*0.8f;
+			f.strength=0.85f+(rand()%16)/100.0f;
+			m_flares.push_back(f);
+		}
+	}
 }
 
 bool Show::ShowPhone()
@@ -257,6 +319,8 @@ bool Show::ShowPhone()
 				absLen=0;
 			}
 			PrintLen(0,a,*Field[a],len[a],0);
+			if (len[a]>0 && absLen==0)		// the line being typed right now
+				flareLine(a,0,len[a],tempLen);
 		}
 		if (len[MESSAGENUM-1]==tempLen)	//Wenn alle Strings gedruckt worden sind.....
 		{
@@ -312,6 +376,7 @@ bool Show::ShowPhone()
 				}
 			}
 			PrintLen(0,4,Message6,numberPos[foundNumber],2);
+			flareLine(4,0,numberPos[foundNumber],-1);		// every digit found
 		} else {
 			if (!DialOn) {
 				PlaySound(NULL, GetModuleHandle(NULL) ,SND_RESOURCE | SND_ASYNC);
@@ -439,6 +504,8 @@ bool Show::ShowMessage()
 				absLen=0;
 			}
 			PrintLen(0,0,MessageText[a],len,0);
+			if (len>0)
+				flareLine(0,0,len,tempLen);
 		}
 	}
 	if (iID==0){	// only the first window controls the keyboard input..
@@ -471,7 +538,7 @@ bool Show::ShowTitle(bool fullscreen)	//Fullscreen means without matrix in Backg
 {
 # define MESSAGENUM3 6
 	std::string	Message1="T h e  M a t r i x  -  R e l o a d e d#";
-	std::string	Message2="Multi-Monitor Screensaver 2003-2020";
+	std::string	Message2="Multi-Monitor Screensaver 2003-2027";
 	std::string	Message3="Movies by the Wachowski Brothers";
 	std::string	Message4="Send Comments to:";
 	std::string	Message5="burning_Thornbush@yahoo.com";
@@ -542,6 +609,8 @@ bool Show::ShowTitle(bool fullscreen)	//Fullscreen means without matrix in Backg
 					HellWert= (intPause<15) ? (intPause)/5 : 3-((intPause-15)/5);
 				PrintLen((Width-Field[a]->length())/2 ,Height/2 ,*Field[a] ,len ,HellWert);
 			}
+			if (len>0)
+				flareLine(Height/2,(Width-(int)Field[a]->length())/2,len,tempLen);
 			absLen=0;
 			SetCrypto(true);
 		}
@@ -571,24 +640,61 @@ bool Show::ShowTitle(bool fullscreen)	//Fullscreen means without matrix in Backg
 //###################### Faces Show ###############################
 // The picture from sprites.bmp, fitted whole onto the screen, made of Matrix
 // glyphs in the generated brightness levels. The rain reveals it, keeps falling
-// over it, and after FACES_DURATION a last rain clears the screen top down.
+// over it, and after CRegistry::FaceSeconds a last rain clears the screen top down.
 
-#define FACES_DURATION	90000	// ms until the clearing rain starts
 #define WIPE_TRAIL		4		// bright cells behind a clearing drop
 #define FACES_FADEIN	15000	// ms for the picture to fade in under the rain
 
-#define CAM_SPEED		0.15f	// path length units (view widths) per second
-#define CAM_HOLD		1500	// ms pause on each point
-#define CAM_TILT_MAX	8.0f	// degrees
-#define CAM_TILT_GAIN	40.0f	// degrees per (view widths / s^2) of sideways acceleration
 #define PI_F			3.14159265f
+
+// Measures how bright every glyph really looks at every level: the average
+// light of its pixels. A dense glyph gives many times the light of a thin one
+// at the same level, so the level alone would make the picture uneven.
+void Show::initGlyphTable(const DWORD* sheet, int sheetW)
+{
+	float light[LEVELS][16];			// light of one pixel; screens are not linear (2.2)
+	for (int l=0;l<LEVELS;l++)
+		for (int g=0;g<16;g++){
+			DWORD c=LevelColour(l,g);
+			light[l][g]= 0.2126f*powf(((c>>16)&0xFF)/255.0f,2.2f)
+			           + 0.7152f*powf(((c>> 8)&0xFF)/255.0f,2.2f)
+			           + 0.0722f*powf(( c     &0xFF)/255.0f,2.2f);
+		}
+	memset(m_glyphLight,0,sizeof(m_glyphLight));
+	memset(m_meanLight,0,sizeof(m_meanLight));
+	for (int n=0;n<MATRIX_GLYPHS;n++){
+		const DWORD* cell=sheet + (n/FONT_COLS)*CHARHEIGHT*sheetW + (n%FONT_COLS)*CHARWIDTH;
+		int count[16]={0};
+		for (int y=0;y<CHARHEIGHT;y++)
+			for (int x=0;x<CHARWIDTH;x++)
+				count[std::min<int>(15,((cell[y*sheetW+x]>>8)&0xFF)/17)]++;
+		for (int l=0;l<LEVELS;l++){
+			float sum=0;
+			for (int g=0;g<16;g++) sum+=count[g]*light[l][g];
+			m_glyphLight[n][l+1]=sum/(CHARWIDTH*CHARHEIGHT);
+			m_meanLight[l+1]+=m_glyphLight[n][l+1]/MATRIX_GLYPHS;
+		}
+	}
+	m_denseGlyphs.clear();
+	for (int n=0;n<MATRIX_GLYPHS;n++)
+		if (m_glyphLight[n][LEVELS]>=m_meanLight[LEVELS])
+			m_denseGlyphs.push_back(n);
+}
+
+void Show::pickGlyphs(int i)
+{
+	m_faceGlyph[i]=(unsigned char)(rand()%MATRIX_GLYPHS);
+	m_faceDense[i]= m_denseGlyphs.empty() ? m_faceGlyph[i]
+	              : (unsigned char)m_denseGlyphs[rand()%m_denseGlyphs.size()];
+	m_faceUseDense[i]=false;
+}
 
 // Reads the picture, stretches its contrast and parses the camera points.
 void Show::initFaces()
 {
 	int cells=Width*Height;
 	memset(m_faceLevel,0,cells);
-	for (int i=0;i<cells;i++) m_faceGlyph[i]=(unsigned char)(rand()%MATRIX_GLYPHS);
+	for (int i=0;i<cells;i++) pickGlyphs(i);
 
 	HBITMAP bmp=(HBITMAP)LoadImage(GetModuleHandle(NULL),MAKEINTRESOURCE(IDB_SPRITES),IMAGE_BITMAP,0,0,LR_CREATEDIBSECTION);
 	if (!bmp) return;
@@ -616,6 +722,8 @@ void Show::initFaces()
 			if (g>15) g=15;
 			m_pic[y*PICTURE_W+x]=(float)g; hist[g]++;
 		}
+	initGlyphTable(pix,bm.bmWidth);
+	for (int i=0;i<cells;i++) pickGlyphs(i);
 	delete[] pix;
 	int total=PICTURE_W*PICTURE_H, acc=0, lo=0, hi=15;
 	for (int g=0;g<16;g++){ acc+=hist[g]; if (acc<total/100) lo=g+1; }
@@ -627,141 +735,37 @@ void Show::initFaces()
 		m_pic[i]= v<0?0:(v>1?1:v);
 	}
 
-	// view widths: a point's circle must stay visible at the screen's aspect
 	float aspect=(float)(Width*CHARWIDTH)/(Height*CHARHEIGHT);
-	m_wFull=std::max((float)PICTURE_W,PICTURE_H*aspect);
-	m_points.clear();
-	const char* p=CRegistry::FacePoints.c_str();
-	while (*p){
-		float x,y,r; int n=0;
-		if (sscanf(p,"%f,%f,%f%n",&x,&y,&r,&n)==3 && r>0){
-			FacePoint fp; fp.x=x; fp.y=y;
-			fp.w= aspect>=1 ? 2*r*aspect : 2*r;
-			if (fp.w>m_wFull) fp.w=m_wFull;
-			m_points.push_back(fp);
-			p+=n;
-		}
-		while (*p && *p!=';') p++;
-		if (*p==';') p++;
-	}
-	// the route always ends on the whole picture before it starts over
-	FacePoint full; full.x=PICTURE_W/2.0f; full.y=PICTURE_H/2.0f; full.w=m_wFull;
-	m_points.push_back(full);
-	m_seg=0;
-	m_camX=m_points[0].x; m_camY=m_points[0].y; m_camW=m_points[0].w;
-}
-
-// Sets up the move from m_points[m_seg] to the next point.
-// Mixed mode: short hops pan, long ones zoom out and in again.
-void Show::startSegment(DWORD now, bool chooseType)
-{
-	int n=m_points.size();
-	const FacePoint& a=m_points[m_seg%n];
-	const FacePoint& b=m_points[(m_seg+1)%n];
-	float dx=b.x-a.x, dy=b.y-a.y;
-	float dist=sqrtf(dx*dx+dy*dy);
-	float wAvg=(a.w+b.w)/2;
-	float panLen=dist/wAvg + fabsf(logf(b.w/a.w));
-
-	float pZoom=(dist/wAvg-0.4f)/1.0f;			// 0 below 0.4 view widths, 1 above 1.4
-	if (chooseType)		// a resumed move keeps its pan/zoom type
-		m_segZoom= n>1 && dist>1 && (rand()%1000)/1000.0f < pZoom;
-
-	float len=panLen;
-	if (m_segZoom){
-		// van Wijk & Nuij smooth zoom-pan; raise rho until it stays inside the picture
-		m_zU1=dist;
-		for (m_zRho=1.42f; ; m_zRho*=1.2f){
-			float rho2=m_zRho*m_zRho;
-			float b0=(b.w*b.w-a.w*a.w+rho2*rho2*dist*dist)/(2*a.w*rho2*dist);
-			float b1=(b.w*b.w-a.w*a.w-rho2*rho2*dist*dist)/(2*b.w*rho2*dist);
-			m_zR0=logf(-b0+sqrtf(b0*b0+1));
-			float r1=logf(-b1+sqrtf(b1*b1+1));
-			m_zS=(r1-m_zR0)/m_zRho;
-			float peak = (m_zR0<0 && m_zR0+m_zRho*m_zS>0) ? a.w*coshf(m_zR0) : std::max(a.w,b.w);
-			if (peak<=m_wFull || m_zRho>20) break;
-		}
-		len=m_zS;
-	}
-	m_segStart=now;
-	m_segDur=CAM_HOLD + len/CAM_SPEED*1000.0f;
-}
-
-void Show::updateCamera(DWORD now)
-{
-	int n=m_points.size();
-	if (m_segStart==0){
-		startSegment(now, m_segPaused==0);
-		m_segStart=now-m_segPaused;		// continue mid-move where the last run stopped
-		m_segPaused=0;
-	}
-	while (now-m_segStart>=m_segDur){
-		m_segStart+=(DWORD)m_segDur;
-		m_seg=(m_seg+1)%n;
-		startSegment(m_segStart);
-	}
-	const FacePoint& a=m_points[m_seg%n];
-	const FacePoint& b=m_points[(m_seg+1)%n];
-	float t=now-m_segStart;
-	float u=0;
-	if (t>CAM_HOLD && m_segDur>CAM_HOLD){
-		u=(t-CAM_HOLD)/(m_segDur-CAM_HOLD);
-		u=u*u*(3-2*u);					// ease in and out
-	}
-	if (!m_segZoom){
-		m_camX=a.x+(b.x-a.x)*u;
-		m_camY=a.y+(b.y-a.y)*u;
-		m_camW=a.w*powf(b.w/a.w,u);		// zoom changes evenly on screen
-	}else{
-		float rho2=m_zRho*m_zRho;
-		float sv=u*m_zS;
-		float uu=a.w/rho2*coshf(m_zR0)*tanhf(m_zRho*sv+m_zR0) - a.w/rho2*sinhf(m_zR0);
-		float f=uu/m_zU1;
-		m_camX=a.x+(b.x-a.x)*f;
-		m_camY=a.y+(b.y-a.y)*f;
-		m_camW=a.w*coshf(m_zR0)/coshf(m_zRho*sv+m_zR0);
-		if (u>=1){ m_camX=b.x; m_camY=b.y; m_camW=b.w; }
-	}
-	if (m_camW>m_wFull) m_camW=m_wFull;
-
-	// tilt: bank into sideways acceleration, measured in view widths (screen space)
-	if (m_tiltLast!=0 && now>m_tiltLast){
-		float dt=(now-m_tiltLast)/1000.0f;
-		float vx=(m_camX-m_tiltLastX)/m_camW/dt;
-		float ax=(vx-m_tiltVx)/dt;
-		m_tiltVx=vx;
-		m_tiltAx+=(ax-m_tiltAx)*0.08f;			// smooth
-		float target=-CAM_TILT_GAIN*m_tiltAx;
-		if (target> CAM_TILT_MAX) target= CAM_TILT_MAX;
-		if (target<-CAM_TILT_MAX) target=-CAM_TILT_MAX;
-		m_camAngle+=(target-m_camAngle)*0.1f;
-	}
-	m_tiltLastX=m_camX;
-	m_tiltLast=now;
+	m_cam.setup(FaceCamera::parse(CRegistry::FacePoints),PICTURE_W,PICTURE_H,aspect,
+	            CRegistry::FaceMode,CRegistry::FaceTilt!=0,(float)CRegistry::FaceHoldMs);
 }
 
 // Samples the picture through the camera onto the character grid
-// (bilinear, rotated by the tilt) and dithers it into black + LEVELS levels.
+// (bilinear, rotated by the tilt). Every cell keeps its glyph and gets the level
+// at which this glyph gives the wanted light; the rest is dithered away.
+#define OUTSIDE		-1000.0f		// marks cells beside the picture
 void Show::renderFaces()
 {
 	if (!m_pic) return;
 	float scrW=(float)(Width*CHARWIDTH), scrH=(float)(Height*CHARHEIGHT);
-	float k=m_camW/scrW;						// picture px per screen px
-	float ang=m_camAngle*PI_F/180.0f;
+	float k=m_cam.w/scrW;						// picture px per screen px
+	float ang=m_cam.angle*PI_F/180.0f;
 	float ca=cosf(ang)*k, sa=sinf(ang)*k;
 	for (int cy=0;cy<Height;cy++){
 		float dy=(cy+0.5f)*CHARHEIGHT-scrH/2;
 		for (int cx=0;cx<Width;cx++){
 			float dx=(cx+0.5f)*CHARWIDTH-scrW/2;
-			float px=m_camX+dx*ca-dy*sa - 0.5f;
-			float py=m_camY+dx*sa+dy*ca - 0.5f;
-			float v=-1;
+			float px=m_cam.x+dx*ca-dy*sa - 0.5f;
+			float py=m_cam.y+dx*sa+dy*ca - 0.5f;
+			float v=OUTSIDE;
 			if (px>=0 && py>=0 && px<PICTURE_W-1 && py<PICTURE_H-1){
 				int ix=(int)px, iy=(int)py;
 				float fx=px-ix, fy=py-iy;
 				const float* q=m_pic+iy*PICTURE_W+ix;
 				v=(q[0]*(1-fx)+q[1]*fx)*(1-fy) + (q[PICTURE_W]*(1-fx)+q[PICTURE_W+1]*fx)*fy;
 				v*=LEVELS;
+				int lv=std::min((int)v,LEVELS-1);
+				v=m_meanLight[lv]+(m_meanLight[lv+1]-m_meanLight[lv])*(v-lv);
 			}
 			m_dither[cy*Width+cx]=v;
 		}
@@ -771,16 +775,24 @@ void Show::renderFaces()
 		for (int cx=0;cx<Width;cx++){
 			int i=cy*Width+cx;
 			float want=m_dither[i];
-			if (want<0){ m_faceLevel[i]=0; continue; }
-			if (want>LEVELS) want=LEVELS;
-			int q=(int)(want+0.5f);
+			if (want==OUTSIDE){ m_faceLevel[i]=0; continue; }
+			if (rand()%200==0)				// a few picture glyphs change now and then
+				pickGlyphs(i);
+			// too bright for a thin glyph: use the denser one, until it is clearly dark enough again
+			float most=m_glyphLight[m_faceGlyph[i]][LEVELS];
+			if (want>most) m_faceUseDense[i]=true;
+			else if (want<most*0.7f) m_faceUseDense[i]=false;
+
+			const float* light=m_glyphLight[PictureGlyph(i)];
+			int q=0;
+			while (q<LEVELS && want>(light[q]+light[q+1])/2) q++;	// nearest level
 			m_faceLevel[i]=(unsigned char)q;
-			float err=want-q;
-			if (cx+1<Width && m_dither[i+1]>=0)					m_dither[i+1]		+=err*7/16;
+			float err=want-light[q];
+			if (cx+1<Width && m_dither[i+1]!=OUTSIDE)					m_dither[i+1]		+=err*7/16;
 			if (cy+1<Height){
-				if (cx>0 && m_dither[i+Width-1]>=0)				m_dither[i+Width-1]	+=err*3/16;
-				if (m_dither[i+Width]>=0)						m_dither[i+Width]	+=err*5/16;
-				if (cx+1<Width && m_dither[i+Width+1]>=0)		m_dither[i+Width+1]	+=err*1/16;
+				if (cx>0 && m_dither[i+Width-1]!=OUTSIDE)				m_dither[i+Width-1]	+=err*3/16;
+				if (m_dither[i+Width]!=OUTSIDE)							m_dither[i+Width]	+=err*5/16;
+				if (cx+1<Width && m_dither[i+Width+1]!=OUTSIDE)			m_dither[i+Width+1]	+=err*1/16;
 			}
 		}
 }
@@ -822,7 +834,7 @@ bool Show::ShowFaces()
 	// fade-in progress 0..1 for the whole picture
 	float fade=(timeGetTime()-m_facesStart)/(float)FACES_FADEIN;
 	if (fade>1) fade=1;
-	updateCamera(timeGetTime());
+	m_cam.update(timeGetTime());
 	renderFaces();
 	SetCrypto(true);
 	UpdateArea->left=0;
@@ -854,12 +866,12 @@ bool Show::ShowFaces()
 					if (tail<0) tail=0;
 					rain=(int)(rain*(1-f)+tail*f+0.5f);
 				}
-				if (pic>rain) rain=pic;
-				SetCell(x,y, rain>0 ? (cell&~LEVEL_MASK)|(rain-1) : GLYPH_SPACE<<LEVEL_BITS);
+				if (pic>=rain && pic>0)			// the level belongs to the picture's own glyph
+					SetCell(x,y,(PictureGlyph(i)<<LEVEL_BITS)|(pic-1));
+				else
+					SetCell(x,y, rain>0 ? (cell&~LEVEL_MASK)|(rain-1) : GLYPH_SPACE<<LEVEL_BITS);
 			}else if (pic>0){
-				if (rand()%400==0)				// a few picture glyphs change now and then
-					m_faceGlyph[i]=(unsigned char)(rand()%MATRIX_GLYPHS);
-				SetCell(x,y,(m_faceGlyph[i]<<LEVEL_BITS)|(pic-1));
+				SetCell(x,y,(PictureGlyph(i)<<LEVEL_BITS)|(pic-1));
 			}else if (f>0){
 				// black here now: remove what the moving picture left behind
 				// (f==0: not faded in yet, the old rain may still stand)
@@ -869,7 +881,7 @@ bool Show::ShowFaces()
 	}
 
 	// --- clear phase: one last drop per column, black above it ---
-	if (!m_facesClearing && timeGetTime()-m_facesStart>FACES_DURATION){
+	if (!m_facesClearing && timeGetTime()-m_facesStart>CRegistry::FaceSeconds*1000u){
 		m_facesClearing=true;
 		for (int x=0;x<Width;x++){
 			m_wipeY[x]=-(float)(rand()%(Height/2+1)) - 1;
@@ -893,10 +905,7 @@ bool Show::ShowFaces()
 		if (done){
 			m_facesStart=0;
 			m_facesClearing=false;
-			// remember where in the current move we are; the next run continues there
-			m_segPaused= m_segStart ? timeGetTime()-m_segStart : 0;
-			m_segStart=0;
-			m_tiltLast=0; m_tiltVx=m_tiltAx=0;
+			m_cam.pause(timeGetTime());		// the next run continues the route here
 			Clear();
 			Print(-1,-1,"");		// no cursor on the black screen
 			SetCrypto(false);
@@ -917,6 +926,7 @@ bool Show::ShowFaces()
 void Show::TheMatrixShow(int dTime)
 {
 	bool nextType;
+	m_flares.clear();
 	switch(iShowType)
 	{
 		case 0:
@@ -1003,13 +1013,17 @@ void Show::TheMatrixShow(int dTime)
 		bool rainCarriesOver = (iOldType==3 && iShowType==4);
 		iOldType=iShowType;
 		nextShow(!rainCarriesOver);
+		flareReset();
 	}
+	flareFrame();
 }
 
 void Show::nextShow(bool blnClearScreen)
 {
-	if (blnClearScreen)
+	if (blnClearScreen){
 		Clear();
+		m_iCursor_X=m_iCursor_Y=-1;		// no leftover cursor from the last show
+	}
 	ResetPrintManager();
 }
 
