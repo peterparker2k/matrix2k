@@ -4,6 +4,7 @@
 #include "ScreensaverApp.h"
 #include "FacesPage.h"
 #include <shellapi.h>
+#include <commctrl.h>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -146,6 +147,8 @@ void ScreensaverApp::initialize()
 
 void initDlg(HWND hDlg);
 void readDlg(HWND hDlg);
+static void updateTweaks(HWND hDlg);
+static void addTweakHints(HWND hDlg);
 
 static bool s_settingsOk=false;		// OK was pressed
 
@@ -181,6 +184,9 @@ int ScreensaverApp::showSettings()
 	if (!sheet)
 		return GetLastError();
 	registerFaceEditor();
+	FARPROC initControls=GetProcAddress(lib,"InitCommonControls");	// for the tooltips
+	if (initControls)
+		((void (WINAPI *)())(void*)initControls)();
 
 	PROPSHEETPAGEA page[2];
 	ZeroMemory(page,sizeof(page));
@@ -234,6 +240,7 @@ INT_PTR CALLBACK ScreensaverApp::DialogProc(HWND hDlg, UINT uMsg, WPARAM wParam,
 	case WM_INITDIALOG:
 		{
 			initDlg(hDlg);
+			addTweakHints(hDlg);
 			// the GitHub address looks like a link: same font, underlined
 			LOGFONT lf;
 			HFONT font=(HFONT)SendMessage(hDlg,WM_GETFONT,0,0);
@@ -265,6 +272,8 @@ INT_PTR CALLBACK ScreensaverApp::DialogProc(HWND hDlg, UINT uMsg, WPARAM wParam,
 		break;
 	case WM_COMMAND:
 			HWND tmp;
+			if (HIWORD(wParam)==BN_CLICKED)
+				updateTweaks(hDlg);
       switch (LOWORD(wParam))
       {
 				case IDC_GITHUB:
@@ -445,6 +454,46 @@ int ScreensaverApp::InterpreteCommandLine()
 
 
 // **************************** CONFIGURATIONSDIALOG ************************************
+// Mouse-over hints that explain why a tweak is greyed out. They belong to the
+// page, not to the checkbox: a disabled control passes the mouse on to the page,
+// an enabled one keeps it. So a hint only appears while its box is greyed out.
+static void addTweakHints(HWND hDlg)
+{
+	static const struct { int id; const char* text; } hints[]={
+		{ IDC_FLARES,     "Flares light up typed text. Switch on Title & Credits, Telephone Sequence or Hello Neo Sequence to use them." },
+		{ IDC_MTX_GLITCH, "Switch on Matrix Code to use the glitches." },
+		{ IDC_SFX,        "Switch on Title & Credits, Telephone Sequence or Hello Neo Sequence to use the sounds." },
+	};
+	HWND tip=CreateWindowEx(WS_EX_TOPMOST,TOOLTIPS_CLASSA,NULL,WS_POPUP|TTS_NOPREFIX|TTS_ALWAYSTIP,
+	                        CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,
+	                        hDlg,NULL,GetModuleHandle(NULL),NULL);
+	if (!tip) return;
+	SendMessage(tip,TTM_SETMAXTIPWIDTH,0,260);			// wrap long texts
+	SendMessage(tip,TTM_SETDELAYTIME,TTDT_AUTOPOP,15000);
+	for (int i=0;i<(int)(sizeof(hints)/sizeof(hints[0]));i++){
+		TOOLINFOA ti;
+		ZeroMemory(&ti,sizeof(ti));
+		ti.cbSize=TTTOOLINFOA_V1_SIZE;
+		ti.uFlags=TTF_SUBCLASS;
+		ti.hwnd=hDlg;
+		ti.uId=hints[i].id;
+		ti.lpszText=(char*)hints[i].text;
+		GetWindowRect(GetDlgItem(hDlg,hints[i].id),&ti.rect);
+		MapWindowPoints(NULL,hDlg,(POINT*)&ti.rect,2);
+		SendMessage(tip,TTM_ADDTOOLA,0,(LPARAM)&ti);
+	}
+}
+
+// Flares and sounds are only available when a show that uses them is switched on
+static void updateTweaks(HWND hDlg)
+{
+	bool typed=IsDlgButtonChecked(hDlg, IDC_TITLE)==BST_CHECKED
+	        || IsDlgButtonChecked(hDlg, IDC_PHONE)==BST_CHECKED
+	        || IsDlgButtonChecked(hDlg, IDC_MESSAGE)==BST_CHECKED;
+	EnableWindow(GetDlgItem(hDlg, IDC_FLARES), typed);
+	EnableWindow(GetDlgItem(hDlg, IDC_SFX),    typed);
+}
+
 void initDlg(HWND hDlg)
 {
 	SetDlgItemText(hDlg, IDC_EDIT,		CRegistry::Message);
@@ -489,6 +538,7 @@ void initDlg(HWND hDlg)
 	EnableWindow(tmp,CRegistry::MatrixShow[REGISTRY_PHONE]);
 	tmp=GetDlgItem(hDlg, IDC_MTX_GLITCH);
 	EnableWindow(tmp,CRegistry::MatrixShow[REGISTRY_CODE]);
+	updateTweaks(hDlg);
 }
 
 void readDlg(HWND hDlg)

@@ -57,8 +57,20 @@ private:
 	FaceCamera m_cam;				// camera on its route over the picture
 	float* m_pic;					// picture, contrast-stretched, 0..1
 	float* m_dither;				// per-frame work buffer
+	// empty bars: a stretch of black follows every rain string down the picture
+	struct Gap {
+		int   lastHead;				// head row of the string in the previous frame
+		int   framesPerRow, frames;	// measured speed of the string
+		float length;				// rows of the bar behind the current string
+		float freeRow, freeLength, freeSpeed;	// bar of the string before, still falling
+	};
+	Gap* m_gaps;
+	void moveGap(int x, int headRow);
+	bool inGap(int x, int y, int headRow);
 	int  drawRainColumn(int x);		// one column of the code rain incl. its bright head; returns rows redrawn
 	unsigned char* m_faceLevel;		// per cell: 0 = black, 1..LEVELS = glyph level+1
+	float* m_faceLight;				// per cell: light the picture wants here
+	int nearestLevel(int glyph, float light);	// 0 = black, else level+1
 	unsigned char* m_faceGlyph;		// per cell: fixed Matrix glyph of the picture
 	unsigned char* m_faceDense;		// per cell: a denser glyph for spots too bright for the first one
 	bool* m_faceUseDense;			// per cell: the denser glyph is in use

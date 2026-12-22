@@ -33,6 +33,8 @@ Show::Show(int w, int h) : CScreen(w,h)
 	int cells=Width*Height;
 	m_faceLevel=new unsigned char[cells];
 	m_dither=new float[cells];
+	m_faceLight=new float[cells];
+	for (int i=0;i<cells;i++) m_faceLight[i]=0;
 	m_pic=NULL;
 	m_faceGlyph=new unsigned char[cells];
 	m_faceDense=new unsigned char[cells];
@@ -40,6 +42,7 @@ Show::Show(int w, int h) : CScreen(w,h)
 	m_faceShown=new unsigned char[cells];
 	m_wipeY=new float[Width];
 	m_wipeSpeed=new float[Width];
+	m_gaps=new Gap[Width];
 	m_facesStart=0;
 	m_facesClearing=false;
 	m_facesDone=false;
@@ -51,6 +54,7 @@ Show::~Show()
 	delete[] m_ptrLines;
 	delete[] m_faceLevel;
 	delete[] m_dither;
+	delete[] m_faceLight;
 	delete[] m_pic;
 	delete[] m_faceGlyph;
 	delete[] m_faceDense;
@@ -58,6 +62,7 @@ Show::~Show()
 	delete[] m_faceShown;
 	delete[] m_wipeY;
 	delete[] m_wipeSpeed;
+	delete[] m_gaps;
 }
 
 void Show::ResetPrintManager()
@@ -643,6 +648,10 @@ bool Show::ShowTitle(bool fullscreen)	//Fullscreen means without matrix in Backg
 // over it, and after CRegistry::FaceSeconds a last rain clears the screen top down.
 
 #define WIPE_TRAIL		4		// bright cells behind a clearing drop
+#define GAP_MIN			0.2f	// length of the empty bar behind a string,
+#define GAP_MAX			0.7f	// as part of the screen height
+#define RAIN_GAIN_HEAD	2.2f	// light of the rain strings compared to the picture: near the head
+#define RAIN_GAIN_MIN	1.3f	// and one screen height above it
 #define FACES_FADEIN	15000	// ms for the picture to fade in under the rain
 
 #define PI_F			3.14159265f
@@ -679,6 +688,14 @@ void Show::initGlyphTable(const DWORD* sheet, int sheetW)
 	for (int n=0;n<MATRIX_GLYPHS;n++)
 		if (m_glyphLight[n][LEVELS]>=m_meanLight[LEVELS])
 			m_denseGlyphs.push_back(n);
+}
+
+int Show::nearestLevel(int glyph, float light)
+{
+	const float* have=m_glyphLight[glyph];
+	int q=0;
+	while (q<LEVELS && light>(have[q]+have[q+1])/2) q++;
+	return q;
 }
 
 void Show::pickGlyphs(int i)
@@ -775,7 +792,8 @@ void Show::renderFaces()
 		for (int cx=0;cx<Width;cx++){
 			int i=cy*Width+cx;
 			float want=m_dither[i];
-			if (want==OUTSIDE){ m_faceLevel[i]=0; continue; }
+			if (want==OUTSIDE){ m_faceLevel[i]=0; m_faceLight[i]=OUTSIDE; continue; }
+			m_faceLight[i]=want;
 			if (rand()%200==0)				// a few picture glyphs change now and then
 				pickGlyphs(i);
 			// too bright for a thin glyph: use the denser one, until it is clearly dark enough again
@@ -783,11 +801,9 @@ void Show::renderFaces()
 			if (want>most) m_faceUseDense[i]=true;
 			else if (want<most*0.7f) m_faceUseDense[i]=false;
 
-			const float* light=m_glyphLight[PictureGlyph(i)];
-			int q=0;
-			while (q<LEVELS && want>(light[q]+light[q+1])/2) q++;	// nearest level
+			int q=nearestLevel(PictureGlyph(i),want);
 			m_faceLevel[i]=(unsigned char)q;
-			float err=want-light[q];
+			float err=want-m_glyphLight[PictureGlyph(i)][q];
 			if (cx+1<Width && m_dither[i+1]!=OUTSIDE)					m_dither[i+1]		+=err*7/16;
 			if (cy+1<Height){
 				if (cx>0 && m_dither[i+Width-1]!=OUTSIDE)				m_dither[i+Width-1]	+=err*3/16;
@@ -816,6 +832,34 @@ int Show::drawRainColumn(int x)
 	return std::min(rows+1,Height);	// +1: the bright head sits just below the redrawn part
 }
 
+// The string of a column covers the rows headRow-Height .. headRow-1. Its bar hangs
+// right above it. When a new string starts at the top, the old bar falls on alone.
+void Show::moveGap(int x, int headRow)
+{
+	Gap& g=m_gaps[x];
+	g.freeRow+=g.freeSpeed;
+	if (headRow<g.lastHead){			// a new string has started
+		g.freeRow=(float)(g.lastHead-Height);
+		g.freeLength=g.length;
+		g.freeSpeed=1.0f/g.framesPerRow;
+		g.length=Height*(GAP_MIN+(GAP_MAX-GAP_MIN)*(rand()%101)/100.0f);
+		g.frames=0;
+	}else if (headRow>g.lastHead){
+		g.framesPerRow=std::max(1,g.frames);
+		g.frames=0;
+	}
+	g.frames++;
+	g.lastHead=headRow;
+}
+
+bool Show::inGap(int x, int y, int headRow)
+{
+	const Gap& g=m_gaps[x];
+	int end=headRow-Height;				// first row of the string
+	if (y<end && y>=end-g.length) return true;
+	return y<g.freeRow && y>=g.freeRow-g.freeLength;
+}
+
 bool Show::ShowFaces()
 {
 	// Clone mode: a cleared screen stays black until every screen is cleared,
@@ -830,6 +874,10 @@ bool Show::ShowFaces()
 		m_facesClearing=false;
 		// per cell a random start delay for the fade-in (0..255 = 0..40% of it)
 		for (int i=0;i<Width*Height;i++) m_faceShown[i]=(unsigned char)(rand()%256);
+		for (int x=0;x<Width;x++){
+			Gap g={ 0, 2, 0, Height*(GAP_MIN+(GAP_MAX-GAP_MIN)*(rand()%101)/100.0f), 0, 0, 0 };
+			m_gaps[x]=g;
+		}
 	}
 	// fade-in progress 0..1 for the whole picture
 	float fade=(timeGetTime()-m_facesStart)/(float)FACES_FADEIN;
@@ -847,6 +895,7 @@ bool Show::ShowFaces()
 		int rainRows=drawRainColumn(x);	// below: old leftovers, not live rain
 		// row of the bright head; runs on below the screen once the drop has left it
 		int headRow=2*Height-m_ptrLines[x].GetPosY();
+		moveGap(x,headRow);
 		// combine rain and picture: each cell shows the brighter of the two
 		for (int y=0;y<Height;y++){
 			int i=y*Width+x;
@@ -857,19 +906,23 @@ bool Show::ShowFaces()
 			if (f<0) f=0; if (f>1) f=1;
 			int pic=(int)(m_faceLevel[i]*f+0.5f);	// 0 = black, else level+1
 			if (y<rainRows && (cell>>LEVEL_BITS)!=GLYPH_SPACE){	// live rain trail here
-				// the bright head stays; behind it the trail loses one level per row,
-				// otherwise it would light up the dark parts of the picture.
-				// While fading in (f<1) the full Matrix Code trail blends over to that.
+				// The bright head stays as it is. Behind it runs the whole string, and
+				// the picture decides how bright its characters are: a bit brighter than
+				// the picture itself, most of all near the head, but black stays black.
+				// Beside the picture it is normal code rain.
+				// While fading in (f<1) the Matrix Code trail blends over to that.
+				int glyph=cell>>LEVEL_BITS;
 				int rain=(cell&LEVEL_MASK)+1;			// 0 = black, else level+1
-				if (rain<=INTENSITY_TO_LEVEL(0)+1){
-					int tail=rain-(headRow-y);
-					if (tail<0) tail=0;
-					rain=(int)(rain*(1-f)+tail*f+0.5f);
+				if (rain<=INTENSITY_TO_LEVEL(0)+1 && m_faceLight[i]!=OUTSIDE){
+					float close=1-(headRow-y)/(float)Height;	// 1 at the head .. 0 one screen above
+					if (close<0) close=0;
+					float gain=RAIN_GAIN_MIN+(RAIN_GAIN_HEAD-RAIN_GAIN_MIN)*close;
+					int lit= glyph<MATRIX_GLYPHS ? nearestLevel(glyph,m_faceLight[i]*gain) : 0;
+					rain=(int)(rain*(1-f)+lit*f+0.5f);
 				}
-				if (pic>=rain && pic>0)			// the level belongs to the picture's own glyph
-					SetCell(x,y,(PictureGlyph(i)<<LEVEL_BITS)|(pic-1));
-				else
-					SetCell(x,y, rain>0 ? (cell&~LEVEL_MASK)|(rain-1) : GLYPH_SPACE<<LEVEL_BITS);
+				SetCell(x,y, rain>0 ? (glyph<<LEVEL_BITS)|(rain-1) : GLYPH_SPACE<<LEVEL_BITS);
+			}else if (inGap(x,y,headRow)){
+				SetCell(x,y,GLYPH_SPACE<<LEVEL_BITS);
 			}else if (pic>0){
 				SetCell(x,y,(PictureGlyph(i)<<LEVEL_BITS)|(pic-1));
 			}else if (f>0){
