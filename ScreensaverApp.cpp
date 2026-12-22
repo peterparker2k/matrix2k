@@ -323,6 +323,7 @@ void initDlg(HWND hDlg)
 	CheckDlgButton(hDlg, IDC_PHONE,		CRegistry::MatrixShow[REGISTRY_PHONE]);
 	CheckDlgButton(hDlg, IDC_MESSAGE,	CRegistry::MatrixShow[REGISTRY_MESSAGE]);
 	CheckDlgButton(hDlg, IDC_CODE ,		CRegistry::MatrixShow[REGISTRY_CODE]);
+	CheckDlgButton(hDlg, IDC_FACES ,	CRegistry::MatrixShow[REGISTRY_FACE]);
 	CheckDlgButton(hDlg, IDC_SFX ,		CRegistry::MatrixShow[REGISTRY_SFX]);
 
 	SendDlgItemMessage(hDlg, IDC_TELNO,EM_SETREADONLY,!CRegistry::MatrixShow[REGISTRY_PHONE],0);
@@ -373,6 +374,7 @@ void readDlg(HWND hDlg)
 	CRegistry::MatrixShow[REGISTRY_PHONE]	=IsDlgButtonChecked(hDlg, IDC_PHONE)==BST_CHECKED? true:false;
 	CRegistry::MatrixShow[REGISTRY_MESSAGE]	=IsDlgButtonChecked(hDlg, IDC_MESSAGE)==BST_CHECKED? true:false;
 	CRegistry::MatrixShow[REGISTRY_CODE]	=IsDlgButtonChecked(hDlg, IDC_CODE )==BST_CHECKED? true:false;
+	CRegistry::MatrixShow[REGISTRY_FACE]	=IsDlgButtonChecked(hDlg, IDC_FACES)==BST_CHECKED? true:false;
 
 	CRegistry::MatrixShow[REGISTRY_CLONE]			=IsDlgButtonChecked(hDlg, IDC_CLONE)			==BST_CHECKED? true:false;
 	CRegistry::MatrixShow[REGISTRY_VIRTUAL]		=IsDlgButtonChecked(hDlg, IDC_VIRTUAL)		==BST_CHECKED? true:false;

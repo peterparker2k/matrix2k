@@ -77,22 +77,15 @@ void MatrixWindow::loadGFX(HWND GMainHwnd, int wid, int hei)
 	Screen->transformMultiScreen();
 	Team.destination=GMainHwnd;
 	Team.sourceDC=src;
-	Team.AddAnimationRect(368,289,639,479);
-	Team.AddAnimationRect(0,289,256,311);
-	Team.AddAnimationRect(0,313,128,335);
+	Team.AddAnimationRect(0,PICTURE_Y,PICTURE_W,PICTURE_Y+PICTURE_H);	// Faces picture in sprites.bmp
 
 	Text.destination=GMainHwnd;
 	Text.sourceDC=src;
 
 	Cursor.destination=GMainHwnd;
 	Cursor.sourceDC=src;
-	Cursor.AddAnimationRect(34*CHARWIDTH, 2*CHARHEIGHT, 35*CHARWIDTH, 3*CHARHEIGHT);
-	Cursor.AddAnimationRect(34*CHARWIDTH, 5*CHARHEIGHT, 35*CHARWIDTH, 6*CHARHEIGHT);
-	Cursor.AddAnimationRect(34*CHARWIDTH, 8*CHARHEIGHT, 35*CHARWIDTH, 9*CHARHEIGHT);
-	Cursor.AddAnimationRect(34*CHARWIDTH,11*CHARHEIGHT, 35*CHARWIDTH,12*CHARHEIGHT);
-	Cursor.AddAnimationRect(34*CHARWIDTH, 8*CHARHEIGHT, 35*CHARWIDTH, 9*CHARHEIGHT);
-	Cursor.AddAnimationRect(34*CHARWIDTH, 5*CHARHEIGHT, 35*CHARWIDTH, 6*CHARHEIGHT);
-	Cursor.AddAnimationRect(34*CHARWIDTH, 2*CHARHEIGHT, 35*CHARWIDTH, 3*CHARHEIGHT);
-	Cursor.AddAnimationRect(36*CHARWIDTH, 2*CHARHEIGHT, 37*CHARWIDTH, 3*CHARHEIGHT);
+	// 8 animation phases; CScreen::ShowScreen maps the frame to glyph and level
+	for (int f=0; f<8; f++)
+		Cursor.AddAnimationRect(0,0,CHARWIDTH,CHARHEIGHT);
 
 }

@@ -15,6 +15,7 @@ public:
 	int GetBlinkType();
 	int GetPosY();
 	void SetHeight(int h);
+	void Restart(int delay);	// empty column, first drop enters at the top after delay frames
 	CStringLine(int h);
 	int GetHeight();
 	char* DisplayString();		// gibt den Matrix Codec-zurück, damit er mit VPrint ausgegeben werden kann..

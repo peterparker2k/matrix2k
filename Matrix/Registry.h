@@ -18,7 +18,7 @@
 #define REGISTRY_PHONE		1
 #define REGISTRY_MESSAGE	2
 #define REGISTRY_CODE		3
-#define REGISTRY_FACE		4	//UNUSED IN THIS VERSION!!
+#define REGISTRY_FACE		4	// Faces show
 #define REGISTRY_CLONE		5
 #define REGISTRY_VIRTUAL	6
 #define REGISTRY_SFX		7
@@ -38,6 +38,7 @@ public:
 
 	static int MatrixShow[13] ;
 	static char * TelNo;
+	static std::string FacePoints;	// Faces camera points "x,y,r;x,y,r;..." in picture pixels
 	static char* Message;
 	static void InitDefaults();
 	static void WriteRegistry();

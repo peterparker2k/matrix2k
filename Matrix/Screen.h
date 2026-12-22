@@ -19,14 +19,43 @@
 #define CHARWIDTH	16
 #define CHARHEIGHT	24
 
+// --- font layout of sprites.bmp (16 grey levels) ---
+// glyphs: 120 cells, FONT_COLS per row, in Translate() order
+// (0..24 Matrix glyphs, 25.. normal characters)
+#define FONT_COLS		17
+#define FONT_GLYPHS		120
+#define FONT_ROWS		((FONT_GLYPHS+FONT_COLS-1)/FONT_COLS)	// 8
+#define FONT_W			(FONT_COLS*CHARWIDTH)					// 272
+#define FONT_H			(FONT_ROWS*CHARHEIGHT)					// 192
+// picture for the Faces show, below the glyphs
+#define PICTURE_Y		FONT_H
+#define PICTURE_W		272
+#define PICTURE_H		191
+
+// --- cell encoding: (glyph << LEVEL_BITS) | level ---
+#define LEVEL_BITS		4
+#define LEVELS			(1<<LEVEL_BITS)		// 16 brightness levels, 0 = darkest
+#define LEVEL_MASK		(LEVELS-1)
+// the shows use the old intensities 0..3: levels 7,8,11,15 have exactly their brightness
+#define INTENSITY_TO_LEVEL(i)	((i)<=0 ? 7 : (i)==1 ? 8 : (i)==2 ? 11 : 15)
+#define LEVEL_TO_INTENSITY(l)	((l)<=7 ? 0 : (l)<=10 ? 1 : (l)<=14 ? 2 : 3)
+// cursor glyphs
+#define GLYPH_CURSOR	114
+#define GLYPH_CURSOR_END 116
+#define GLYPH_SPACE		25		// Translate(' '): empty cell
+#define MATRIX_GLYPHS	25		// glyphs 0..24 are Matrix glyphs
+
 class CScreen
 {
 public:
 	int GetIntensity(int x, int y);
+	void SetLevel(int x, int y, int level);		// 0..LEVELS-1
+	int GetLevel(int x, int y);
 	void AddChar(int x,int y,int wert);
 	int m_iCursor_Y;
 	int m_iCursor_X;
 	int GetChar(int x, int y);
+	void SetCell(int x, int y, int cell);		// raw (glyph<<LEVEL_BITS)|level
 	void SetIntensity(int x,int y, int hell);
 	int GetWidth();
 	int GetHeight();
@@ -51,10 +80,10 @@ private:
 	HBITMAP   m_backBmp;
 	HGDIOBJ   m_backOld;
 	DWORD*    m_backBits;      // Width*CHARWIDTH x Height*CHARHEIGHT, top-down
-	DWORD*    m_fontBits;      // sprite sheet as 32bpp, top-down
+	DWORD*    m_fontBits;      // LEVELS coloured glyph sets, FONT_W x FONT_H each, stacked, 32bpp top-down
 	int       m_fontW, m_fontH;
 	bool      initRenderer(HWND wnd, HDC spriteDC);
-	void      blitGlyph(int cx, int cy, int sx, int sy);
+	void      blitGlyph(int cx, int cy, int glyph, int level);
 protected:
 	RECT* UpdateArea;
 	std::vector<RECT*> monitor_dimensions;

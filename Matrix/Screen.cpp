@@ -54,7 +54,7 @@ void CScreen::Clear()
 	*laufpointer=0;
 	for (int x=0; x<Width;x++)
 		for (int y=0;y<Height;y++)
-			*laufpointer++=Translate((int)(' '));
+			*laufpointer++=Translate((int)(' ')) | INTENSITY_TO_LEVEL(0);
 }
 
 /* Transform the different Monitors into CScreen Space
@@ -105,10 +105,9 @@ RECT CScreen::clipRectangle(RECT src, RECT clip){
 void inline  CScreen::SetChar(int x, int y, int wert, int intensity)
 {
 	wert=Translate(wert);
-	if (intensity<4)
-		wert+=intensity;
-	else
-		wert+=rand()%4;
+	if (intensity<0 || intensity>=4)
+		intensity=rand()%4;
+	wert|=INTENSITY_TO_LEVEL(intensity);
 
 	if (IsVisible(x,y))
 		m_ptrMemory[x + y*Width] = wert;
@@ -125,30 +124,70 @@ void CScreen::Scroll(int Line)
 	}
 }
 
-// Converts the sprite sheet to a plain 32bpp array once and creates the
-// off-screen buffer. Glyphs are then copied with memcpy instead of one GDI
-// BitBlt per character onto the screen (which was ~21000 calls/frame at 4K).
+// Colour gradient "our green": index 0..31 = brightness 0..255.
+// Measured from the four colour blocks of the old Sprtdata.bmp.
+static const unsigned char s_gradient[32][3]={	// R,G,B
+	{0,0,0},	{4,7,6},	{7,13,10},	{10,18,12},
+	{13,24,16},	{14,31,19},	{9,47,14},	{7,56,14},
+	{3,67,14},	{3,67,18},	{2,76,21},	{2,84,19},
+	{2,92,20},	{1,99,18},	{2,102,24},	{2,109,21},
+
+	{2,117,24},	{0,130,15},	{0,138,11},	{0,145,2},
+	{0,152,0},	{0,163,0},	{0,173,0},	{0,184,0},
+	{0,192,0},	{0,200,0},	{0,206,0},	{0,214,0},
+	{0,222,0},	{0,231,0},	{0,242,0},	{0,254,0}
+};
+// brightness (0..255) of a fully lit glyph pixel per level: even steps of 16
+// from almost black up, so the dark half of the Faces picture gets as many
+// steps as the bright half. 128, 149, 198 and 254 are the four old colours.
+static const int s_levelPeak[LEVELS]={ 16, 32, 48, 64, 80, 96, 112, 128,
+                                       149, 160, 176, 198, 208, 224, 240, 254 };
+
+// Reads the 16-grey glyph area of sprites.bmp once, generates LEVELS coloured
+// glyph sets from the gradient and creates the off-screen buffer.
+// Glyphs are then copied with memcpy instead of one GDI BitBlt per character.
 bool CScreen::initRenderer(HWND wnd, HDC spriteDC)
 {
 	HBITMAP spr=(HBITMAP)GetCurrentObject(spriteDC, OBJ_BITMAP);
 	BITMAP bm;
 	if (!spr || !GetObject(spr,sizeof(bm),&bm)) return false;
-	m_fontW=bm.bmWidth; m_fontH=bm.bmHeight;
+	if (bm.bmWidth<FONT_W || bm.bmHeight<FONT_H) return false;
 
 	BITMAPINFO bi; ZeroMemory(&bi,sizeof(bi));
 	bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
-	bi.bmiHeader.biWidth=m_fontW;
-	bi.bmiHeader.biHeight=-m_fontH;		// top-down
+	bi.bmiHeader.biWidth=bm.bmWidth;
+	bi.bmiHeader.biHeight=-bm.bmHeight;		// top-down
 	bi.bmiHeader.biPlanes=1;
 	bi.bmiHeader.biBitCount=32;
 	bi.bmiHeader.biCompression=BI_RGB;
-	m_fontBits=new DWORD[m_fontW*m_fontH];
+	DWORD* grey=new DWORD[bm.bmWidth*bm.bmHeight];
 	// the bitmap is selected into spriteDC; GetDIBits wants it deselected
 	HBITMAP tmp=CreateCompatibleBitmap(spriteDC,1,1);
 	HGDIOBJ old=SelectObject(spriteDC,tmp);
-	GetDIBits(spriteDC,spr,0,m_fontH,m_fontBits,&bi,DIB_RGB_COLORS);
+	GetDIBits(spriteDC,spr,0,bm.bmHeight,grey,&bi,DIB_RGB_COLORS);
 	SelectObject(spriteDC,old);
 	DeleteObject(tmp);
+
+	// generate the levels: grey 0..15 * level peak -> gradient colour
+	m_fontW=FONT_W; m_fontH=FONT_H*LEVELS;
+	m_fontBits=new DWORD[m_fontW*m_fontH];
+	for (int l=0;l<LEVELS;l++){
+		DWORD lut[16];
+		for (int g=0;g<16;g++){
+			int t=(g*s_levelPeak[l]*31 + 15*255/2)/(15*255);	// 0..31
+			const unsigned char* c=s_gradient[t];
+			lut[g]=(c[0]<<16)|(c[1]<<8)|c[2];
+		}
+		DWORD* dst=m_fontBits + l*FONT_H*FONT_W;
+		for (int y=0;y<FONT_H;y++){
+			const DWORD* src=grey + y*bm.bmWidth;
+			for (int x=0;x<FONT_W;x++){
+				int g=((src[x]>>8)&0xFF)/17;		// grey palette: 0,17,..,255
+				*dst++=lut[g>15?15:g];
+			}
+		}
+	}
+	delete[] grey;
 
 	HDC dc=GetDC(wnd);
 	bi.bmiHeader.biWidth=Width*CHARWIDTH;
@@ -161,9 +200,12 @@ bool CScreen::initRenderer(HWND wnd, HDC spriteDC)
 	return true;
 }
 
-inline void CScreen::blitGlyph(int cx, int cy, int sx, int sy)
+inline void CScreen::blitGlyph(int cx, int cy, int glyph, int level)
 {
-	if (sx<0 || sy<0 || sx+CHARWIDTH>m_fontW || sy+CHARHEIGHT>m_fontH) return;
+	if (glyph<0 || glyph>=FONT_GLYPHS) glyph=0;
+	level&=LEVEL_MASK;
+	const int sx=(glyph%FONT_COLS)*CHARWIDTH;
+	const int sy=level*FONT_H + (glyph/FONT_COLS)*CHARHEIGHT;
 	const int stride=Width*CHARWIDTH;
 	DWORD* dst=m_backBits + (cy*CHARHEIGHT)*stride + cx*CHARWIDTH;
 	const DWORD* src=m_fontBits + sy*m_fontW + sx;
@@ -205,11 +247,14 @@ void CScreen::ShowScreen(CBob* Letter, CBob* Cursor, int screen_index)
 				if (shown[a]==key) continue;
 				shown[a]=key;
 				if (isCursor){
-					blitGlyph(a,i,Cursor->BobRect.left,Cursor->BobRect.top);
+					// blinking block: pulses through the levels, then the end glyph
+					static const int cursorGlyph[8]={GLYPH_CURSOR,GLYPH_CURSOR,GLYPH_CURSOR,GLYPH_CURSOR,
+					                                 GLYPH_CURSOR,GLYPH_CURSOR,GLYPH_CURSOR,GLYPH_CURSOR_END};
+					static const int cursorLevel[8]={7,8,11,15,11,8,7,7};	// old intensities 0,1,2,3,2,1,0,0
+					int f=Cursor->ActualFrame; if (f<0) f=0; if (f>7) f=7;
+					blitGlyph(a,i,cursorGlyph[f],cursorLevel[f]);
 				}else{
-					int xpos=((character>>2)%40)*CHARWIDTH;
-					int ypos=((character & 0x03)*3 + (character/160))*CHARHEIGHT;
-					blitGlyph(a,i,xpos,ypos);
+					blitGlyph(a,i,character>>LEVEL_BITS,character&LEVEL_MASK);
 				}
 				if (a<dl) dl=a; if (a>dr) dr=a;
 				if (i<dt) dt=i; if (i>db) db=i;
@@ -238,7 +283,7 @@ int CScreen::Translate(int Zeichen)
 	if (m_bolCryptic)
 		while (translation>0)
 			translation-=25;	//Texte werden verschluesselt!
-	Returnwert=(translation+25)<<2;
+	Returnwert=(translation+25)<<LEVEL_BITS;
 	return (Returnwert);
 }
 
@@ -315,8 +360,8 @@ void CScreen::SetIntensity(int x, int y, int hell)
 		int wert=0;
 		if (hell<4 && hell>=0)
 		{
-			wert= m_ptrMemory[x + y*Width] & 0xFFFC;
-			wert+=hell;
+			wert= m_ptrMemory[x + y*Width] & ~LEVEL_MASK;
+			wert|=INTENSITY_TO_LEVEL(hell);
 			m_ptrMemory[x + y*Width]=wert;
 		}
 	}
@@ -325,13 +370,29 @@ int CScreen::GetIntensity(int x, int y)
 {
 	int retVal=0;
 	if (IsVisible(x,y))
-		retVal= m_ptrMemory[x + y*Width] & 0x0003;
+		retVal= LEVEL_TO_INTENSITY(m_ptrMemory[x + y*Width] & LEVEL_MASK);
 	return retVal;
+}
+
+void CScreen::SetLevel(int x, int y, int level)
+{
+	if (IsVisible(x,y) && level>=0 && level<LEVELS)
+		m_ptrMemory[x + y*Width]=(m_ptrMemory[x + y*Width] & ~LEVEL_MASK) | level;
+}
+int CScreen::GetLevel(int x, int y)
+{
+	return IsVisible(x,y) ? (m_ptrMemory[x + y*Width] & LEVEL_MASK) : 0;
 }
 
 int CScreen::GetChar(int x, int y)
 {
 	return m_ptrMemory[x + y*Width];
+}
+
+void CScreen::SetCell(int x, int y, int cell)
+{
+	if (IsVisible(x,y))
+		m_ptrMemory[x + y*Width]=cell;
 }
 
 bool CScreen::IsVisible(int x, int y)
@@ -346,8 +407,11 @@ void CScreen::AddChar(int x, int y, int wert)
 {
 	if (IsVisible(x,y))
 	{
-		m_ptrMemory[x + y*Width]+=wert;
-		m_ptrMemory[x + y*Width]=m_ptrMemory[x + y*Width] %25;
+		// same result as the old 2-bit encoding: (glyph*4+intensity+wert)%25
+		int v=m_ptrMemory[x + y*Width];
+		int old=(v>>LEVEL_BITS)*4 + LEVEL_TO_INTENSITY(v & LEVEL_MASK);
+		old=(old+wert)%25;
+		m_ptrMemory[x + y*Width]=((old>>2)<<LEVEL_BITS) | INTENSITY_TO_LEVEL(old&3);
 	}
 }
 

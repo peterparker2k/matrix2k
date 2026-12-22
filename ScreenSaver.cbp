@@ -82,7 +82,7 @@
 		<Unit filename="ScreensaverWindow.cpp" />
 		<Unit filename="ScreensaverWindow.h" />
 		<Unit filename="SearchNumbers.wav" />
-		<Unit filename="Sprtdata.bmp" />
+		<Unit filename="sprites.bmp" />
 		<Unit filename="Title_mini.wav" />
 		<Unit filename="icon1.ico" />
 		<Unit filename="knockknock.wav" />

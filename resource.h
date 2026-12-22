@@ -21,6 +21,7 @@
 #define IDC_MSG_ORIG                    1009
 #define IDC_ACT_TIME                    1010
 #define IDC_MTX_GLITCH                  1011
+#define IDC_FACES                       1012
 #define ID_OK                           1017
 #define IDC_PHONE                       1022
 #define IDC_MESSAGE                     1023

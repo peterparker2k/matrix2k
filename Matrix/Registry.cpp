@@ -10,6 +10,8 @@
 int CRegistry::MatrixShow[13]={TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, FALSE, FALSE, TRUE, TRUE, TRUE};
 char* CRegistry::Message="Default Message";
 char* CRegistry::TelNo="00";
+#define FACEPOINTS_DEFAULT "46,58,40;129,60,40;229,62,32"
+std::string CRegistry::FacePoints=FACEPOINTS_DEFAULT;
 const std::string CRegistry::strOrig1="Hello ";
 const std::string CRegistry::strOrig2="...\r\nThe Matrix has you...\r\nFollow the white rabbit\r\nKnock, knock, ";
 
@@ -44,6 +46,17 @@ bool CRegistry::ReadRegistry()
 	MatrixShow[REGISTRY_MESSAGE]=(BOOL)val;
 	result	=	RegQueryValueEx(sKey,"CODE",0,&valType, (LPBYTE)&val, &valSize);
 	MatrixShow[REGISTRY_CODE]=(BOOL)val;
+	val=TRUE;	// new in 2.3: on when not stored yet
+	valSize	=	sizeof(val);
+	RegQueryValueEx(sKey,"FACE",0,&valType, (LPBYTE)&val, &valSize);
+	MatrixShow[REGISTRY_FACE]=(BOOL)val;
+	{
+		char pts[512]; DWORD n=sizeof(pts)-1;
+		if (RegQueryValueEx(sKey,"FACE_POINTS",0,&valType,(LPBYTE)pts,&n)==ERROR_SUCCESS && valType==REG_SZ && n>1){
+			pts[n]=0; FacePoints=pts;
+		}
+	}
+	valSize	=	sizeof(val);
 
 	result	=	RegQueryValueEx(sKey,"CLONE",0,&valType, (LPBYTE)&val, &valSize);
 	MatrixShow[REGISTRY_CLONE]=(BOOL)val;
@@ -114,6 +127,7 @@ void CRegistry::WriteRegistry()
 	RegSetValueEx(sKey, "CODE",0,REG_DWORD, (CONST BYTE*) &val, sizeof(val));
 	val=MatrixShow[REGISTRY_FACE];
 	RegSetValueEx(sKey, "FACE",0,REG_DWORD, (CONST BYTE*) &val, sizeof(val));
+	RegSetValueEx(sKey, "FACE_POINTS",0,REG_SZ, (CONST BYTE*) FacePoints.c_str(), FacePoints.size()+1);
 	val=MatrixShow[REGISTRY_SFX];
 	RegSetValueEx(sKey, "SFX",0,REG_DWORD, (CONST BYTE*) &val, sizeof(val));
 
@@ -147,6 +161,7 @@ void CRegistry::InitDefaults()
 	MatrixShow[REGISTRY_MESSAGE]=true;
 	MatrixShow[REGISTRY_CODE]	=true;
 	MatrixShow[REGISTRY_FACE]	=true;
+	FacePoints=FACEPOINTS_DEFAULT;
 
 	MatrixShow[REGISTRY_CLONE]	=true;
 	MatrixShow[REGISTRY_VIRTUAL]	=false;

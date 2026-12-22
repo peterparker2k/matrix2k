@@ -23,7 +23,7 @@ CStringLine::CStringLine(int h)
 
 CStringLine::~CStringLine()
 {
-	delete String;
+	delete[] String;
 }
 //////////////////////////////////////////////////////////////////////
 // Methoden.....
@@ -31,20 +31,19 @@ CStringLine::~CStringLine()
 
 char* CStringLine::DisplayString()
 {
-	char* ptrTemp;
-	ptrTemp=String;
-	ptrTemp+=PosY;
+	// scroll first, then hand out a pointer into the CURRENT string
+	// (the old code returned a pointer into the string it had just freed)
 	if ((actScroll--)<=0)
 	{
 		actScroll=ScrollSpeed;
-		if ((PosY--)<0)
+		if (--PosY<0)
 		{
-			delete String;
+			delete[] String;
 			InitString();	//Wenn die Line unten ist neu konfig..
 			PosY=2*Height;
 		}
 	}
-	return ptrTemp;
+	return String+PosY;
 }
 
 void CStringLine::InitString()
@@ -79,9 +78,17 @@ return Height;
 
 void CStringLine::SetHeight(int h)	//Re-define the height of th String..
 {
-	delete String;
+	delete[] String;
 	Height=h;
 	InitString();
+}
+
+void CStringLine::Restart(int delay)
+{
+	delete[] String;
+	InitString();
+	PosY=2*Height;			// end of the string: nothing visible yet
+	actScroll=delay;		// the first scroll step waits this long
 }
 
 int CStringLine::GetPosY()
