@@ -1,5 +1,7 @@
 # matrix2k
 
+[![Build](https://github.com/peterparker2k/matrix2k/actions/workflows/build.yml/badge.svg)](https://github.com/peterparker2k/matrix2k/actions/workflows/build.yml)
+
 A Matrix screensaver for Windows: falling code, the phone trace, *Hello Neo*,
 and faces that appear out of the rain. Started in 2003, still raining.
 

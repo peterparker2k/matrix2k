@@ -1,0 +1,47 @@
+# Builds the screensaver on every push. The finished matrix_reloaded.scr is
+# attached to the run: Actions tab, open the run, "Artifacts" at the bottom.
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:        # "Run workflow" button on the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64
+
+      # same options as in ScreenSaver.cbp and build.bat
+      - name: Build
+        run: |
+          mkdir -p Release/obj
+          for f in src/*.cpp src/Matrix/*.cpp; do
+            echo "Compiling $f"
+            x86_64-w64-mingw32-g++ -O2 -W -fexceptions \
+              -DWIN32 -DNDEBUG -D_WINDOWS -D_MBCS \
+              -c "$f" -o "Release/obj/$(basename "$f" .cpp).o"
+          done
+          x86_64-w64-mingw32-windres --include-dir=res --include-dir=src \
+            -J rc -O coff -i res/ScreenSaver.rc -o Release/obj/ScreenSaver.res
+          x86_64-w64-mingw32-g++ -static -mwindows -o Release/matrix_reloaded.scr \
+            Release/obj/*.o Release/obj/ScreenSaver.res \
+            -lkernel32 -luser32 -lgdi32 -lwinmm
+          ls -l Release/matrix_reloaded.scr
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: matrix_reloaded
+          path: Release/matrix_reloaded.scr
+          if-no-files-found: error
