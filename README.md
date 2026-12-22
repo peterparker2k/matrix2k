@@ -1,2 +1,64 @@
 # matrix2k
-old matrix Screensaver
+
+A Matrix screensaver for Windows: falling code, the phone trace, *Hello Neo*,
+and faces that appear out of the rain. Started in 2003, still raining.
+
+<p>
+  <img src="docs/rain.png" height="400" alt="Title typed over the code rain, with a flare running across it">
+  <img src="docs/faces.png" height="400" alt="Part of a face made of Matrix code">
+</p>
+
+## The shows
+
+They run one after another. Each one can be switched off in the settings.
+
+- **Title & Credits**: typed out title 
+- **Telephone Sequence**: traces a phone number, which you can choose
+- **Hello Neo**: the original message, your user name, or your own text
+- **Matrix Code**: the code rain, with optional glitches
+- **Faces**: when you look into the matrix, the matrix looks at you!
+
+
+## Settings
+
+<img src="docs/settings.png" alt="Settings dialog, General tab">
+
+The **Faces** tab has an editor for the camera's route: click to add a point,
+drag to move it, use the mouse wheel to change its size, right-click to delete
+it. *Preview path* shows the camera's moves right in the dialog.
+
+## Install
+
+Build it (see below), then right-click `matrix_reloaded.scr` and choose
+**Install**, or **Test** to just watch it. It is a single file and needs no
+other DLLs than the ones that come with Windows.
+
+## Build
+
+You need [Code::Blocks](https://www.codeblocks.org/) with MinGW-w64 (64-bit).
+
+- **Code::Blocks:** open `ScreenSaver.cbp`, choose the target *Win32 Release*
+  and build.
+- **Command line:** set the path to your MinGW folder in the `set MINGW=` line
+  of `build.bat`, then run it.
+
+Both create `Release\matrix_reloaded.scr`.
+
+## Source
+
+| File | What it does |
+|---|---|
+| `src/Matrix/Show.cpp` | the shows and their order |
+| `src/Matrix/Screen.cpp` | character grid, brightness levels, flares, drawing |
+| `src/Matrix/FaceCamera.h` | camera route of the Faces show |
+| `src/Matrix/StringLine.cpp` | one column of rain |
+| `src/Matrix/Registry.cpp` | saved settings |
+| `src/FacesPage.h` | route editor in the settings |
+| `src/ScreensaverApp.cpp` | start, monitors, settings dialog |
+| `res/` | dialogs, icon, glyph images and sounds |
+
+## License
+
+GNU General Public License, version 2. See [LICENSE](LICENSE).
+
+This is a fan project. It is not connected with the makers of the Matrix films.

@@ -53,40 +53,44 @@
 				</Linker>
 			</Target>
 		</Build>
-		<Unit filename="B_T.bmp" />
-		<Unit filename="BaseWindow.cpp" />
-		<Unit filename="BaseWindow.h" />
-		<Unit filename="Cursor1.cur" />
-		<Unit filename="DialLoop.wav" />
-		<Unit filename="FindNumber.wav" />
-		<Unit filename="Matrix/Bob.cpp" />
-		<Unit filename="Matrix/Bob.h" />
-		<Unit filename="Matrix/MatrixGlitch.cpp" />
-		<Unit filename="Matrix/MatrixGlitch.h" />
-		<Unit filename="Matrix/MatrixWindow.cpp" />
-		<Unit filename="Matrix/MatrixWindow.h" />
-		<Unit filename="Matrix/Registry.cpp" />
-		<Unit filename="Matrix/Registry.h" />
-		<Unit filename="Matrix/Screen.cpp" />
-		<Unit filename="Matrix/Screen.h" />
-		<Unit filename="Matrix/Show.cpp" />
-		<Unit filename="Matrix/Show.h" />
-		<Unit filename="Matrix/StringLine.cpp" />
-		<Unit filename="Matrix/StringLine.h" />
-		<Unit filename="Matrix/resource.h" />
-		<Unit filename="ScreenSaver.rc">
+		<ResourceCompiler>
+			<Add directory="res" />
+			<Add directory="src" />
+		</ResourceCompiler>
+		<Unit filename="src/BaseWindow.cpp" />
+		<Unit filename="src/BaseWindow.h" />
+		<Unit filename="res/DialLoop.wav" />
+		<Unit filename="src/FacesPage.h" />
+		<Unit filename="res/FindNumber.wav" />
+		<Unit filename="src/Matrix/Bob.cpp" />
+		<Unit filename="src/Matrix/Bob.h" />
+		<Unit filename="src/Matrix/FaceCamera.h" />
+		<Unit filename="src/Matrix/MatrixGlitch.cpp" />
+		<Unit filename="src/Matrix/MatrixGlitch.h" />
+		<Unit filename="src/Matrix/MatrixWindow.cpp" />
+		<Unit filename="src/Matrix/MatrixWindow.h" />
+		<Unit filename="src/Matrix/Registry.cpp" />
+		<Unit filename="src/Matrix/Registry.h" />
+		<Unit filename="src/Matrix/Screen.cpp" />
+		<Unit filename="src/Matrix/Screen.h" />
+		<Unit filename="src/Matrix/Show.cpp" />
+		<Unit filename="src/Matrix/Show.h" />
+		<Unit filename="src/Matrix/StringLine.cpp" />
+		<Unit filename="src/Matrix/StringLine.h" />
+		<Unit filename="res/ScreenSaver.rc">
 			<Option compilerVar="WINDRES" />
 		</Unit>
-		<Unit filename="ScreensaverApp.cpp" />
-		<Unit filename="ScreensaverApp.h" />
-		<Unit filename="ScreensaverWindow.cpp" />
-		<Unit filename="ScreensaverWindow.h" />
-		<Unit filename="SearchNumbers.wav" />
-		<Unit filename="sprites.bmp" />
-		<Unit filename="Title_mini.wav" />
-		<Unit filename="icon1.ico" />
-		<Unit filename="knockknock.wav" />
-		<Unit filename="main.cpp" />
+		<Unit filename="src/ScreensaverApp.cpp" />
+		<Unit filename="src/ScreensaverApp.h" />
+		<Unit filename="src/ScreensaverWindow.cpp" />
+		<Unit filename="src/ScreensaverWindow.h" />
+		<Unit filename="res/SearchNumbers.wav" />
+		<Unit filename="res/sprites.bmp" />
+		<Unit filename="res/Title_mini.wav" />
+		<Unit filename="res/knockknock.wav" />
+		<Unit filename="src/main.cpp" />
+		<Unit filename="res/matrix2k.ico" />
+		<Unit filename="src/resource.h" />
 		<Extensions>
 			<code_completion />
 			<envvars />

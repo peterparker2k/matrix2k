@@ -1,0 +1,14 @@
+# build output
+/Release/
+/Debug/
+/build.log
+
+# Code::Blocks
+*.depend
+*.layout
+
+# old Visual C++ files
+*.aps
+*.ncb
+*.opt
+*.plg
