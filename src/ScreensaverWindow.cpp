@@ -191,7 +191,7 @@ BOOL ScreensaverWindow::VerifyPassword(HWND hwnd)
 	OSVERSIONINFO osv;
 	osv.dwOSVersionInfoSize=sizeof(osv);
 	GetVersionEx(&osv);
-
+    if (osv.dwPlatformId==VER_PLATFORM_WIN32_NT) return TRUE;
 	HINSTANCE hpwdcpl=::LoadLibrary("PASSWORD.CPL");
 	if (hpwdcpl==NULL)
 	{

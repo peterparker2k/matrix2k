@@ -390,36 +390,6 @@ BOOL CALLBACK ScreensaverApp::MonitorEnum(HMONITOR hMonitor, HDC hdcMonitor, LPR
 
 	tmp->Window.setPosition(tmp->rcMonitor);
 
-	// grabbing the screen of this Monitor and save it (may be for using it in the Screensaver..)
-	int resX=GetDeviceCaps(hdcMonitor,HORZRES);
-	int resY=GetDeviceCaps(hdcMonitor,VERTRES);
-	HBITMAP bmp=CreateCompatibleBitmap(hdcMonitor,resX,resY);
-	HDC secDC=CreateCompatibleDC(hdcMonitor);
-	HBITMAP oldbmp=(HBITMAP)SelectObject(secDC,bmp);
-	BitBlt(secDC,0,0,resX,resY,hdcMonitor,lprcMonitor->left,lprcMonitor->top,SRCCOPY);
-
-	// Now packing the screeninto a DIB ...
-	tmp->bmapinfo=(BITMAPINFO*)new unsigned char[sizeof(BITMAPINFOHEADER)+3*256];
-	memset(&(tmp->bmapinfo->bmiHeader),0,sizeof(BITMAPINFOHEADER));
-	tmp->bmapinfo->bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
-	tmp->bmapinfo->bmiHeader.biWidth=tmp->rcMonitor.right;
-	tmp->bmapinfo->bmiHeader.biHeight=tmp->rcMonitor.bottom;
-	tmp->bmapinfo->bmiHeader.biPlanes=1;
-	tmp->bmapinfo->bmiHeader.biBitCount=32;
-	tmp->bmapinfo->bmiHeader.biCompression=BI_BITFIELDS;
-
-	SelectObject(secDC,oldbmp);
-
-	tmp->mem=new unsigned char[tmp->rcMonitor.bottom*tmp->rcMonitor.right*4];
-	GetDIBits(secDC,bmp,0,tmp->rcMonitor.bottom, tmp->mem,tmp->bmapinfo, DIB_RGB_COLORS );
-
-	// This will be removed...
-	tmp->Window.mem=tmp->mem;
-	tmp->Window.binfo=tmp->bmapinfo;
-
-	DeleteDC(secDC);
-	DeleteObject(bmp);
-
 	vecDisplays.push_back(tmp);
 	return true;
 }
