@@ -12,6 +12,7 @@ MatrixGlitch::MatrixGlitch()
 {
 	iTimer=-1;
 	iSleep=0;
+	xc=yc=w=h=0;
 }
 
 MatrixGlitch::~MatrixGlitch()

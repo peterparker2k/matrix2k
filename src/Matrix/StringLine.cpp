@@ -11,14 +11,14 @@
 CStringLine::CStringLine()
 {
 	Height=20;								//Standardwert bei falschem Aufruf
-	m_fillSpeed=0;
+	m_fillSpeed=m_fillRows=0;
 	InitString();
 	PosY=0;
 }
 CStringLine::CStringLine(int h)
 {
 	Height=h;
-	m_fillSpeed=0;
+	m_fillSpeed=m_fillRows=0;
 	InitString();
 	PosY=0;
 }
@@ -64,7 +64,7 @@ char* CStringLine::DisplayString()
 
 void CStringLine::InitString()
 {
-	char* strDummy="Dies ist der Dummy String, aus dem später die MATRIX CODES werden, Er sollte schon etwas laenger SEIN..";
+	// Dies ist der Dummy String, aus dem später die MATRIX CODES werden, Er sollte schon etwas laenger SEIN..
 	PosY=rand()%2*Height;
 	ScrollSpeed=rand()%4;
 	actScroll=ScrollSpeed;
@@ -79,7 +79,7 @@ void CStringLine::InitString()
 		}
 	for (int  i=0; i<iHoehe;i++)
 		{
-			*strPointer++ =rand()%24+65;//(*strDummy++);		//zweite hälfte voll schrott...
+			*strPointer++ =rand()%24+65;		//zweite hälfte voll schrott...
 		}
 		*strPointer++ =(char)0;
 		*strPointer++ =(char)'Y';

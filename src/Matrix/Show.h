@@ -19,7 +19,7 @@ public:
 	Show(int w, int h);
 	virtual ~Show();
 
-	char* EmptyLine;
+	std::string EmptyLine;
 	void ResetPrintManager();
 	void TheMatrixShow(int dTime);
 	bool ShowTitle(bool fullscreen=true);

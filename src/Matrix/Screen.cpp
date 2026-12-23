@@ -118,8 +118,6 @@ void inline  CScreen::SetChar(int x, int y, int wert, int intensity)
 
 void CScreen::Scroll(int Line)
 {
-	int Offset=Line*Width;
-	int Size=(Height-Line)*Width;
 	for (int y=Line;y<Height-1; y++){
 		int RowOffset=y*Width;
 		for (int x=0;x<Width;x++)
@@ -342,8 +340,10 @@ void CScreen::ShowScreen(CBob* Letter, CBob* Cursor, int screen_index)
 				}else{
 					blitGlyph(a,i,character>>LEVEL_BITS,character&LEVEL_MASK);
 				}
-				if (a<dl) dl=a; if (a>dr) dr=a;
-				if (i<dt) dt=i; if (i>db) db=i;
+				if (a<dl) dl=a;
+				if (a>dr) dr=a;
+				if (i<dt) dt=i;
+				if (i>db) db=i;
 			}
 		}
 		if (dr<0) continue;		// nothing changed on this monitor

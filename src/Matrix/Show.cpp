@@ -23,7 +23,9 @@ Show::Show(int w, int h) : CScreen(w,h)
 	m_ptrLines = new CStringLine[Width];
 	for (int x=0; x<Width;x++)
 		m_ptrLines[x].SetHeight(Height);
+	m_swRow=m_swLeft=m_swTotal=0;
 	flareReset();
+	iOldType=-1;
 	m_rainRunning=false;
 	intPause=iShowType=0;
 	ResetPrintManager();
@@ -420,9 +422,7 @@ bool Show::ShowPhone()
 
 void Show::initMessage()		//Registry Text vorbereiten: \r\n entfernen und durch \0 erstezen und in ein Array packen...
 {
-	std::string NewMessage;
 	int tempLen=strlen(CRegistry::getMessage())+1;
-	int index=0;
 
 	if (tempLen<=0)
 		MessageRows=-1;
@@ -456,9 +456,7 @@ void Show::initMessage()		//Registry Text vorbereiten: \r\n entfernen und durch 
 		}
 	}
 	MessageRows=MessageText.size();
-	EmptyLine=new char[Width];		//Leerzeile erzeugen, die über den ganzen Screen reicht...
-	for (int a=0;a<Width; a++)
-		EmptyLine[a]=' ';
+	EmptyLine.assign(Width,' ');	//Leerzeile erzeugen, die über den ganzen Screen reicht...
 }
 
 bool Show::ShowMessage()
@@ -913,7 +911,8 @@ bool Show::ShowFaces()
 			// this cell's fade: starts after its delay, then rises to full
 			float delay=m_faceShown[i]/255.0f*0.4f;
 			float f=(fade-delay)/(1.0f-0.4f);
-			if (f<0) f=0; if (f>1) f=1;
+			if (f<0) f=0;
+			if (f>1) f=1;
 			int pic=(int)(m_faceLevel[i]*f+0.5f);	// 0 = black, else level+1
 			if (y<rainRows && (cell>>LEVEL_BITS)!=GLYPH_SPACE){	// live rain trail here
 				// The bright head stays as it is. Behind it runs the whole string, and
@@ -986,7 +985,7 @@ bool Show::ShowFaces()
 
 ////////////////////////////////////////////////////////////////////////////////////////////
 
-void Show::TheMatrixShow(int dTime)
+void Show::TheMatrixShow(int /*dTime*/)
 {
 	bool nextType;
 	m_flares.clear();
@@ -1004,6 +1003,7 @@ void Show::TheMatrixShow(int dTime)
 				break;
 			} else
 				iShowType=1;
+			// fall through
 		case 1:
 			if (CRegistry::MatrixShow[REGISTRY_PHONE]){
 				m_rainRunning=false;
@@ -1016,6 +1016,7 @@ void Show::TheMatrixShow(int dTime)
 				break;
 			} else
 				iShowType=2;
+			// fall through
 		case 2:
 			if (CRegistry::MatrixShow[REGISTRY_MESSAGE]){
 				m_rainRunning=false;
@@ -1028,6 +1029,7 @@ void Show::TheMatrixShow(int dTime)
 				break;
 			} else
 				iShowType=3;
+			// fall through
 		case 3:
 			if (CRegistry::MatrixShow[REGISTRY_CODE]) {
 				nextType	=	ShowTheMatrix();
@@ -1041,6 +1043,7 @@ void Show::TheMatrixShow(int dTime)
 				break;
 			} else
 				iShowType=4;
+			// fall through
 		case 4:
 			if (CRegistry::MatrixShow[REGISTRY_FACE]) {
 				nextType	=	ShowFaces();
@@ -1052,6 +1055,7 @@ void Show::TheMatrixShow(int dTime)
 				break;
 			} else
 				iShowType=5;
+			// fall through
 		case 5:
 			if (CRegistry::MatrixShow[REGISTRY_CODE] && CRegistry::MatrixShow[REGISTRY_TITLE]) {
 				ShowTheMatrix(false);
@@ -1092,13 +1096,9 @@ void Show::nextShow(bool blnClearScreen)
 
 std::string Show::getActualTimeString()
 {
-	std::string retVal="";
-	char* strstd="02-19-98  13:24:18  REC:Log    ";
-	char* strTmp=new char[strlen(strstd)];
+	char strTmp[64];		// "02-19-98  13:24:18  REC:Log"
 	SYSTEMTIME myTime;
 	GetLocalTime(&myTime);
 	wsprintf(strTmp,"%02d-%02d-%02d  %02d:%02d:%02d  REC:Log",myTime.wMonth,myTime.wDay,myTime.wYear,myTime.wHour,myTime.wMinute, myTime.wSecond);
-	retVal=strTmp;
-	delete strTmp;
-	return retVal;
+	return strTmp;
 }

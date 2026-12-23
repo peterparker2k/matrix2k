@@ -14,6 +14,9 @@ ScreensaverWindow::ScreensaverWindow()
 	iTimerRate=25;
 	idTimer=0;
 	isFirstFrame=true;
+	iScreensaverMode=0;
+	binfo=NULL;
+	mem=NULL;
 	mousePos.x=-1;
 	mousePos.y=-1;
 	blnUsePassword=true;	//only for WIn95...
@@ -25,12 +28,12 @@ ScreensaverWindow::~ScreensaverWindow()
 
 }
 
-void ScreensaverWindow::paint(HDC hdc)
+void ScreensaverWindow::paint(HDC /*hdc*/)
 {
 }
 void ScreensaverWindow::paintFirstFrame(HDC hdc)
 {
-		int i=SetDIBitsToDevice(hdc,
+		SetDIBitsToDevice(hdc,
 				0,
 				0,
 				rctPosition.right,
@@ -40,7 +43,7 @@ void ScreensaverWindow::paintFirstFrame(HDC hdc)
 				rctPosition.bottom,
 				mem,binfo,DIB_RGB_COLORS);
 }
-void ScreensaverWindow::paintPreview(HDC hdc)
+void ScreensaverWindow::paintPreview(HDC /*hdc*/)
 {
 }
 void ScreensaverWindow::paintPreviewFirstFrame(HDC hdc)
@@ -100,6 +103,8 @@ LRESULT ScreensaverWindow::windowProc(HWND hwnd,  UINT uMsg,   WPARAM wParam,  L
 					break;
 			}
 		}
+		// the mouse was moved:
+		// fall through
  	  case WM_MBUTTONDOWN:
 	  case WM_RBUTTONDOWN:
 	  case WM_LBUTTONDOWN:
@@ -197,7 +202,7 @@ BOOL ScreensaverWindow::VerifyPassword(HWND hwnd)
 	typedef BOOL (WINAPI *VERIFYSCREENSAVEPWD)(HWND hwnd);
 	VERIFYSCREENSAVEPWD VerifyScreenSavePwd;
 	VerifyScreenSavePwd=
-		(VERIFYSCREENSAVEPWD)GetProcAddress(hpwdcpl,"VerifyScreenSavePwd");
+		(VERIFYSCREENSAVEPWD)(void*)GetProcAddress(hpwdcpl,"VerifyScreenSavePwd");
 	if (VerifyScreenSavePwd==NULL)
 	{
 //		Debug("Unable to get VerifyPwProc address. Aborting\n");

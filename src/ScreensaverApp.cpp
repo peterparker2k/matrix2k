@@ -78,7 +78,7 @@ int ScreensaverApp::run()
 
 			if( mpr )
 			{
-				PWCHGPROC pwd = (PWCHGPROC)GetProcAddress( mpr, "PwdChangePasswordA" );
+				PWCHGPROC pwd = (PWCHGPROC)(void*)GetProcAddress( mpr, "PwdChangePasswordA" );
 				if( pwd )
 					pwd( TEXT("SCRSAVE"), parentHwnd, 0, NULL );
 				FreeLibrary( mpr );
@@ -393,11 +393,10 @@ BOOL CALLBACK ScreensaverApp::MonitorEnum(HMONITOR hMonitor, HDC hdcMonitor, LPR
 	// grabbing the screen of this Monitor and save it (may be for using it in the Screensaver..)
 	int resX=GetDeviceCaps(hdcMonitor,HORZRES);
 	int resY=GetDeviceCaps(hdcMonitor,VERTRES);
-	int bplane=GetDeviceCaps(hdcMonitor,BITSPIXEL);
 	HBITMAP bmp=CreateCompatibleBitmap(hdcMonitor,resX,resY);
 	HDC secDC=CreateCompatibleDC(hdcMonitor);
 	HBITMAP oldbmp=(HBITMAP)SelectObject(secDC,bmp);
-	int i=BitBlt(secDC,0,0,resX,resY,hdcMonitor,lprcMonitor->left,lprcMonitor->top,SRCCOPY);
+	BitBlt(secDC,0,0,resX,resY,hdcMonitor,lprcMonitor->left,lprcMonitor->top,SRCCOPY);
 
 	// Now packing the screeninto a DIB ...
 	tmp->bmapinfo=(BITMAPINFO*)new unsigned char[sizeof(BITMAPINFOHEADER)+3*256];
@@ -412,7 +411,7 @@ BOOL CALLBACK ScreensaverApp::MonitorEnum(HMONITOR hMonitor, HDC hdcMonitor, LPR
 	SelectObject(secDC,oldbmp);
 
 	tmp->mem=new unsigned char[tmp->rcMonitor.bottom*tmp->rcMonitor.right*4];
-	i=GetDIBits(secDC,bmp,0,tmp->rcMonitor.bottom, tmp->mem,tmp->bmapinfo, DIB_RGB_COLORS );
+	GetDIBits(secDC,bmp,0,tmp->rcMonitor.bottom, tmp->mem,tmp->bmapinfo, DIB_RGB_COLORS );
 
 	// This will be removed...
 	tmp->Window.mem=tmp->mem;
@@ -623,12 +622,8 @@ void readDlg(HWND hDlg)
 {
 	CRegistry::Colour=s_colour;
 	CRegistry::CustomColour=s_customColour;
-	char* cMessage=new char[1024];
-	delete CRegistry::TelNo;
-	CRegistry::TelNo = new char[12];
-	GetDlgItemText(hDlg, IDC_EDIT, cMessage, 1023);
-	CRegistry::Message=cMessage;
-	GetDlgItemText(hDlg, IDC_TELNO, CRegistry::TelNo, 11);
+	GetDlgItemText(hDlg, IDC_EDIT,  CRegistry::Message, sizeof(CRegistry::Message));
+	GetDlgItemText(hDlg, IDC_TELNO, CRegistry::TelNo,   sizeof(CRegistry::TelNo));
 	//MessageBox(NULL, CRegistry.TelNo,"TextReaded:", MB_OK);
 	CRegistry::MatrixShow[REGISTRY_SFX]		=IsDlgButtonChecked(hDlg, IDC_SFX  )==BST_CHECKED? true:false;
 	CRegistry::MatrixShow[REGISTRY_TITLE]	=IsDlgButtonChecked(hDlg, IDC_TITLE)==BST_CHECKED? true:false;

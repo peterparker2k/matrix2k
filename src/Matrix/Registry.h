@@ -37,11 +37,9 @@ class CRegistry
 {
 public:
 	static char* getMessage();
-	const static std::string strOrig1;
-	const static std::string strOrig2;
 
 	static int MatrixShow[14] ;
-	static char * TelNo;
+	static char TelNo[11];		// up to 10 digits
 	static std::string FacePoints;	// Faces camera points "x,y,r;x,y,r;..." in picture pixels
 	static int Colour;			// index in COLOUR_PRESETS or COLOUR_CUSTOM
 	static int CustomColour;	// COLORREF
@@ -50,7 +48,7 @@ public:
 	static int FaceSeconds;		// time until the clearing rain starts
 	static int FaceHoldMs;		// pause on each point
 	static void InitFaceDefaults();
-	static char* Message;
+	static char Message[1024];
 	static void InitDefaults();
 	static void WriteRegistry();
 	static bool ReadRegistry();

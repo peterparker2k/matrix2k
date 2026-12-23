@@ -14,6 +14,7 @@ bool BaseWindow::isRegistered=false;
 BaseWindow::BaseWindow()
 {
 	hWnd=parentHWND=NULL;		// Handle Window
+	screen_index=0;
 	rctPosition.left=64;rctPosition.top=64;
 	rctPosition.right=320;rctPosition.bottom=240;
 	dwExStyle = WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
@@ -86,7 +87,6 @@ bool BaseWindow::registerWindow()
 
 		if (!RegisterClassEx(&wc))
 		{
-			int i=GetLastError();
 			MessageBox(NULL, "Failed to Register the WindowClass","WINDOWS ERROR", MB_OK|MB_ICONEXCLAMATION);
 			isRegistered=false;
 		}else {
@@ -123,7 +123,6 @@ bool BaseWindow::createWindow(int screen_index)
 								&hookData)))
 	{
 		UnhookWindowsHookEx(hook);
-		int i=GetLastError();
 		MessageBox(NULL,"Window Creation Error.","ERROR",MB_OK|MB_ICONEXCLAMATION);
 		return false;
 	}

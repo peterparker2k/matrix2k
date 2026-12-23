@@ -6,10 +6,10 @@
 //#define	 COMPILE_MULTIMON_STUBS	// so we define multimonitorstubs for win95..
 #include "multimonitor.h"
 
-int WINAPI WinMain(	HINSTANCE	hInstance,
-					HINSTANCE	hPrevInstance,
-					LPSTR		lpCmdLine,
-					int			nCmdShow)
+int WINAPI WinMain(	HINSTANCE	/*hInstance*/,
+					HINSTANCE	/*hPrevInstance*/,
+					LPSTR		/*lpCmdLine*/,
+					int			/*nCmdShow*/)
 {
 
 	ScreensaverApp myApp;
@@ -24,4 +24,4 @@ int WINAPI WinMain(	HINSTANCE	hInstance,
 
 
 
-			 
+			 

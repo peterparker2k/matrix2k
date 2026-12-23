@@ -10,6 +10,7 @@
 MatrixWindow::MatrixWindow()
 {
 	ilter=0;
+	Screen=NULL;
 }
 
 MatrixWindow::~MatrixWindow()
@@ -17,11 +18,11 @@ MatrixWindow::~MatrixWindow()
 
 }
 
-void MatrixWindow::paint(HDC hdc)
+void MatrixWindow::paint(HDC /*hdc*/)
 {
 	UpdateFunction(ilter++);
 }
-void MatrixWindow::paintFirstFrame(HDC hdc)
+void MatrixWindow::paintFirstFrame(HDC /*hdc*/)
 {
 	RECT bildschirm;
 	GetClientRect(this->hWnd,&bildschirm);
@@ -51,7 +52,7 @@ void MatrixWindow::loadGFX(HWND GMainHwnd, int wid, int hei)
 	HANDLE bmap=LoadImage(GetModuleHandle(NULL),MAKEINTRESOURCE(IDB_SPRITES),IMAGE_BITMAP, 0,0,0);
 	HDC dc=GetDC(GMainHwnd);
 	HDC src=CreateCompatibleDC(dc);
-	HANDLE oldBmap=SelectObject(src,bmap);
+	SelectObject(src,bmap);
 	ReleaseDC(GMainHwnd, dc);
 
 	Screen=new Show(wid/CHARWIDTH,hei/CHARHEIGHT);
