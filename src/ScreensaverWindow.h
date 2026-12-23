@@ -14,8 +14,6 @@
 class ScreensaverWindow : public BaseWindow  
 {
 protected:
-	void GetRegSettings();
-	BOOL blnUsePassword;
 	int iScreensaverMode;
 	int		iTimerRate,idTimer;
 	virtual LRESULT windowProc(HWND, UINT, WPARAM, LPARAM);
@@ -29,7 +27,6 @@ public:
 	virtual void paintPreview(HDC hdc);
 	virtual void paintFirstFrame(HDC hdc);
 	virtual void paint(HDC hdc);
-	virtual BOOL VerifyPassword(HWND hwnd);
 
 	BITMAPINFO* binfo;	// The desktop's Snapshot
 	unsigned char* mem;

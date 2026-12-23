@@ -70,20 +70,6 @@ int ScreensaverApp::run()
 				retVal=vecDisplays[0]->Window.MessageLoop();
 		}
 		break;
-		case	SS_MODE_PASSWORD:	// Password is changing (only for old Win95/98ME)......
-		{
-			HINSTANCE mpr = LoadLibrary( "MPR.dll");
-
-			typedef DWORD (FAR PASCAL *PWCHGPROC)( LPCTSTR, HWND, DWORD, LPVOID );
-
-			if( mpr )
-			{
-				PWCHGPROC pwd = (PWCHGPROC)(void*)GetProcAddress( mpr, "PwdChangePasswordA" );
-				if( pwd )
-					pwd( TEXT("SCRSAVE"), parentHwnd, 0, NULL );
-				FreeLibrary( mpr );
-			}
-		}	break;
 		case	SS_MODE_SAVER:		// the full screen Screensaver is running........
 		{
 			if (!isSingleInstance())
@@ -440,13 +426,6 @@ int ScreensaverApp::InterpreteCommandLine()
 			else
 				parentHwnd = (HWND)(INT_PTR)_atoi64(comLine);			// here is the parent Window
 			ScrMode = SS_MODE_CONFIG;
-		}else if(*comLine=='a' || *comLine=='A')	// 8 th this is the password Window
-		{
-			comLine++;
-			while(*comLine==' ' || *comLine==':')
-				comLine++;
-			parentHwnd = (HWND)(INT_PTR)_atoi64(comLine);
-			ScrMode = SS_MODE_PASSWORD;
 		} else
 			return -1;
 	}

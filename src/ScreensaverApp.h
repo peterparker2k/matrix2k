@@ -16,7 +16,6 @@
 
 #define SS_MODE_CONFIG		0x0001
 #define SS_MODE_PREVIEW		0x0002
-#define SS_MODE_PASSWORD	0x0003
 #define SS_MODE_SAVER		0x0004
 
 class MonitorInfo
