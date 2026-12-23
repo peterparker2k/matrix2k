@@ -2,7 +2,6 @@
 //
 // Makes a simple Window
 //////////////////////////////////////////////////////////////////////
-#include <utility>
 #include "BaseWindow.h"
 
 //////////////////////////////////////////////////////////////////////
@@ -101,17 +100,7 @@ bool BaseWindow::registerWindow()
 bool BaseWindow::createWindow(int screen_index)
 {
 	this->screen_index = screen_index;
-	BaseWindow* w=this;
-// Install the CBT hook
-// Note: hook the thread immediately before, and unhook it immediately after CreateWindow call.
-// The hook procedure can only process window creation nofitications, and it shouldn't be called for other types of notifications
-// Additionally, calling hook for other events is wasteful since it won't do anything useful anyway
-	HHOOK hook = SetWindowsHookEx(WH_CBT, CBTHook, 0, GetCurrentThreadId());
-
-// Create window
-// Pass a pair consisting of window object pointer and hook as lpParam
-	std::pair<BaseWindow *, HHOOK> hookData(w, hook);
-
+	// "this" goes along as lpParam, staticWndProc picks it up in WM_NCCREATE
 	if (!(hWnd=CreateWindowEx(	dwExStyle,
 								"BaseWindow",
 								"Matrix-Screensaver",
@@ -120,13 +109,11 @@ bool BaseWindow::createWindow(int screen_index)
 								parentHWND,
 								NULL,
 								GetModuleHandle(NULL),
-								&hookData)))
+								this)))
 	{
-		UnhookWindowsHookEx(hook);
 		MessageBox(NULL,"Window Creation Error.","ERROR",MB_OK|MB_ICONEXCLAMATION);
 		return false;
 	}
-	UnhookWindowsHookEx(hook);
 
 	ShowWindow(hWnd, SW_SHOW);
 	SetForegroundWindow(hWnd);
@@ -160,23 +147,11 @@ return retVal;
 
 LRESULT CALLBACK BaseWindow::staticWndProc(HWND hwnd,  UINT uMsg,   WPARAM wParam,  LPARAM lParam )
 {
+	if (uMsg==WM_NCCREATE)		// remember which object this window belongs to
+		SetWindowLongPtr(hwnd, GWLP_USERDATA, (LONG_PTR)((CREATESTRUCT*)lParam)->lpCreateParams);
 	BaseWindow *w = (BaseWindow *) GetWindowLongPtr(hwnd, GWLP_USERDATA);
-// It should be valid, assert so
-// Redirect messages to the window procedure of the associated window
-return w->windowProc(hwnd, uMsg, wParam, lParam);
-}
-
-LRESULT CALLBACK BaseWindow::CBTHook(int code,   WPARAM wParam,  LPARAM lParam )
-{
-	if (code != HCBT_CREATEWND) {
-		return 0;
-	}
-	std::pair<BaseWindow *, HHOOK> *p = (std::pair<BaseWindow *, HHOOK> *) LPCBT_CREATEWND(lParam)->lpcs->lpCreateParams;
-	if (p && p->first!=NULL) {
-		SetWindowLongPtr((HWND) wParam, GWLP_USERDATA, (LONG_PTR) p->first);
-		p->first = NULL;
-	}
-	if (p)
-		return CallNextHookEx(p->second, code, wParam, lParam);
-	return 0;
+	if (!w)						// messages before WM_NCCREATE
+		return DefWindowProc(hwnd, uMsg, wParam, lParam);
+	// Redirect messages to the window procedure of the associated window
+	return w->windowProc(hwnd, uMsg, wParam, lParam);
 }

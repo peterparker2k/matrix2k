@@ -18,7 +18,6 @@ private:
 	static bool isRegistered;
 	static bool	registerWindow();
 	static LRESULT CALLBACK staticWndProc (HWND, UINT, WPARAM, LPARAM);
-	static LRESULT CALLBACK CBTHook(int code, WPARAM wp, LPARAM lp);
 protected:
 	HWND	hWnd,parentHWND;		// Handle Window
 	virtual LRESULT windowProc(HWND, UINT, WPARAM, LPARAM);
