@@ -11,7 +11,6 @@
 
 #include "Screen.h"
 #include "FaceCamera.h"
-#include "MatrixGlitch.h"	// Added by ClassView
 
 class Show : public CScreen
 {
@@ -28,7 +27,11 @@ public:
 	bool ShowTheMatrix(bool timeout=true);
 	bool ShowFaces();
 private:
-	MatrixGlitch glitch;
+	struct {						// the growing frame in the Matrix Code
+		unsigned int iSleep=0;
+		int iTimer=-1;
+		int xc=0,yc=0,w=0,h=0;
+	} glitch;
 	std::string getActualTimeString();
 	void nextShow(bool blnClearScreen=true);
 	static int iShowType;

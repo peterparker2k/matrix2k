@@ -11,6 +11,7 @@ int WINAPI WinMain(	HINSTANCE	/*hInstance*/,
 					LPSTR		/*lpCmdLine*/,
 					int			/*nCmdShow*/)
 {
+	srand(GetTickCount());		// different rain at every start
 
 	ScreensaverApp myApp;
 	myApp.init();

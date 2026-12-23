@@ -10,7 +10,6 @@
 #endif // _MSC_VER > 1000
 
 #include "../ScreensaverWindow.h"
-#include "Bob.h"
 #include "Show.h"
 #include "PreviewRain.h"
 
@@ -21,7 +20,7 @@ private:
 	void UpdateFunction(int dTime);
 	int ilter;
 
-	CBob		Team,Text,Cursor ;
+	HDC			Sprites;		// sprites.bmp
 	Show		*Screen;		
 	PreviewRain	Preview;		// rain in the small preview monitor
 

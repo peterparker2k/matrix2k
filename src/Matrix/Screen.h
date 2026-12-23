@@ -11,13 +11,13 @@
 
 #include "StringLine.h"
 #include "Registry.h"
-#include "Bob.h"
 
 #include <string>
 #include <vector>
 
 #define CHARWIDTH	16
 #define CHARHEIGHT	24
+#define CURSOR_PHASES	9		// animation steps of the blinking cursor
 
 // --- font layout of sprites.bmp (16 grey levels) ---
 // glyphs: 120 cells, FONT_COLS per row, in Translate() order
@@ -65,7 +65,7 @@ public:
 	void Print(int x, int y, std::string str,int intensity=0);
 	void PrintLen(int x, int y, std::string str, int len,int intensity=-1);
 	void VPrint(int x, int y, std::string str,int intensity=0);
-	void ShowScreen(CBob *Letter, CBob* Cursor, int screen_index);
+	void ShowScreen(HWND wnd, HDC spriteDC, int cursorPhase, int screen_index);	// cursorPhase: 0..CURSOR_PHASES-1
 	void Scroll(int Line);
 	void Clear();
 	virtual void transformMultiScreen();

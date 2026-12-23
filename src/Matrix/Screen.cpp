@@ -3,7 +3,6 @@
 //////////////////////////////////////////////////////////////////////
 
 //#include "screensave.h"
-#include "Bob.h"
 #include "Colours.h"
 #include <climits>
 #include <algorithm>
@@ -290,9 +289,9 @@ void CScreen::blendFlares(const RECT& cells)
 	}
 }
 
-void CScreen::ShowScreen(CBob* Letter, CBob* Cursor, int screen_index)
+void CScreen::ShowScreen(HWND wnd, HDC spriteDC, int cursorPhase, int screen_index)
 {
-	if (!m_backDC && !initRenderer(Letter->destination, Letter->sourceDC))
+	if (!m_backDC && !initRenderer(wnd, spriteDC))
 		return;
 
 	std::vector<RECT*> toShow;
@@ -311,7 +310,7 @@ void CScreen::ShowScreen(CBob* Letter, CBob* Cursor, int screen_index)
 			m_ptrShown[a+i*Width]=-2;
 	UnionRect(&area,UpdateArea,&again);
 
-	HDC dc=GetDC(Letter->destination);
+	HDC dc=GetDC(wnd);
 	for(auto mon_rect:toShow){
 		RECT r = clipRectangle(area, *mon_rect);
 		r.right=std::min<LONG>(r.right,Width);
@@ -327,16 +326,13 @@ void CScreen::ShowScreen(CBob* Letter, CBob* Cursor, int screen_index)
 				int character=mem[a];
 				bool isCursor=(m_iCursor_X==a && m_iCursor_Y==i);
 				// the cursor animates, so its cell is always redrawn
-				int key = isCursor ? (int)(0x40000000 | Cursor->ActualFrame) : character;
+				int key = isCursor ? (int)(0x40000000 | cursorPhase) : character;
 				if (shown[a]==key) continue;
 				shown[a]=key;
 				if (isCursor){
 					// blinking block: pulses through the levels, then the end glyph
-					static const int cursorGlyph[8]={GLYPH_CURSOR,GLYPH_CURSOR,GLYPH_CURSOR,GLYPH_CURSOR,
-					                                 GLYPH_CURSOR,GLYPH_CURSOR,GLYPH_CURSOR,GLYPH_CURSOR_END};
-					static const int cursorLevel[8]={7,8,11,15,11,8,7,7};	// old intensities 0,1,2,3,2,1,0,0
-					int f=Cursor->ActualFrame; if (f<0) f=0; if (f>7) f=7;
-					blitGlyph(a,i,cursorGlyph[f],cursorLevel[f]);
+					static const int cursorLevel[CURSOR_PHASES]={7,8,11,15,11,8,7,7,7};	// old intensities 0,1,2,3,2,1,0,0,0
+					blitGlyph(a,i,cursorPhase<7 ? GLYPH_CURSOR : GLYPH_CURSOR_END,cursorLevel[cursorPhase]);
 				}else{
 					blitGlyph(a,i,character>>LEVEL_BITS,character&LEVEL_MASK);
 				}
@@ -353,7 +349,7 @@ void CScreen::ShowScreen(CBob* Letter, CBob* Cursor, int screen_index)
 		       (dr-dl+1)*CHARWIDTH, (db-dt+1)*CHARHEIGHT,
 		       m_backDC, dl*CHARWIDTH, dt*CHARHEIGHT, SRCCOPY);
 	}
-	ReleaseDC(Letter->destination, dc);
+	ReleaseDC(wnd, dc);
 }
 
 int CScreen::Translate(int Zeichen)

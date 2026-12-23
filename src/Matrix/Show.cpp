@@ -155,13 +155,13 @@ bool Show::ShowTheMatrix(bool timeout)
 		glitch.w*=1.2;
 		glitch.h=glitch.w/1.5;
 		glitch.iTimer=timeGetTime();
-		if (glitch.w>2*Width){
+		if (glitch.w>2*Width && glitch.h>2*Height){		// completely off the screen, portrait screens too
 			glitch.iTimer=0;
 			glitch.iSleep=timeGetTime()+6000+( (rand()%10000) -5000) ;
 		}
 	}
 	// drawing the glitch....
-	if (CRegistry::MatrixShow[REGISTRY_MTX_GLITCH])
+	if (CRegistry::MatrixShow[REGISTRY_MTX_GLITCH] && glitch.iSleep==0)
 	{
 		for (int a=0; a<3; a++)
 		{

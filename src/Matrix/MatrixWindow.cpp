@@ -11,6 +11,7 @@ MatrixWindow::MatrixWindow()
 {
 	ilter=0;
 	Screen=NULL;
+	Sprites=NULL;
 }
 
 MatrixWindow::~MatrixWindow()
@@ -42,32 +43,18 @@ void MatrixWindow::paintPreviewFirstFrame(HDC hdc)
 
 void MatrixWindow::UpdateFunction(int dTime)
 {
-	Cursor.NextFrame();
 	Screen->TheMatrixShow(dTime);
-	Screen->ShowScreen(&Text, &Cursor, screen_index);	// Zeigt den Textbildschirm an....
+	Screen->ShowScreen(hWnd, Sprites, dTime%CURSOR_PHASES, screen_index);	// Zeigt den Textbildschirm an....
 }
 
 void MatrixWindow::loadGFX(HWND GMainHwnd, int wid, int hei)
 {
 	HANDLE bmap=LoadImage(GetModuleHandle(NULL),MAKEINTRESOURCE(IDB_SPRITES),IMAGE_BITMAP, 0,0,0);
 	HDC dc=GetDC(GMainHwnd);
-	HDC src=CreateCompatibleDC(dc);
-	SelectObject(src,bmap);
+	Sprites=CreateCompatibleDC(dc);
+	SelectObject(Sprites,bmap);
 	ReleaseDC(GMainHwnd, dc);
 
 	Screen=new Show(wid/CHARWIDTH,hei/CHARHEIGHT);
 	Screen->transformMultiScreen();
-	Team.destination=GMainHwnd;
-	Team.sourceDC=src;
-	Team.AddAnimationRect(0,PICTURE_Y,PICTURE_W,PICTURE_Y+PICTURE_H);	// Faces picture in sprites.bmp
-
-	Text.destination=GMainHwnd;
-	Text.sourceDC=src;
-
-	Cursor.destination=GMainHwnd;
-	Cursor.sourceDC=src;
-	// 8 animation phases; CScreen::ShowScreen maps the frame to glyph and level
-	for (int f=0; f<8; f++)
-		Cursor.AddAnimationRect(0,0,CHARWIDTH,CHARHEIGHT);
-
 }
