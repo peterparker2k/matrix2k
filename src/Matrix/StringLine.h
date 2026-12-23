@@ -15,7 +15,9 @@ public:
 	int GetBlinkType();
 	int GetPosY();
 	void SetHeight(int h);
-	void Restart(int delay);	// empty column, first drop enters at the top after delay frames
+	// empty column: the first drop enters at the top after delay frames and falls
+	// with rowsPerFrame until it has reached the bottom, then the rain is normal
+	void Restart(int delay, float rowsPerFrame);
 	CStringLine(int h);
 	int GetHeight();
 	char* DisplayString();		// gibt den Matrix Codec-zurück, damit er mit VPrint ausgegeben werden kann..
@@ -26,6 +28,8 @@ private:
 	int m_iBlinkType;
 	int actScroll;
 	int ScrollSpeed;
+	float m_fillSpeed;			// rows per frame of the first drop, 0 = normal rain
+	float m_fillRows;			// part of a row left over from the last frame
 	int Height;
 	void InitString();
 	int CharOffset;

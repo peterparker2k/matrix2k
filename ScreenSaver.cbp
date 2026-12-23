@@ -22,6 +22,7 @@
 					<Add option="-D_MBCS" />
 				</Compiler>
 				<Linker>
+					<Add option="-s" />
 					<Add option="-static" />
 					<Add library="kernel32" />
 					<Add library="user32" />
@@ -53,15 +54,27 @@
 				</Linker>
 			</Target>
 		</Build>
+		<Compiler>
+			<Add option="-fexpensive-optimizations" />
+			<Add option="-Os" />
+		</Compiler>
 		<ResourceCompiler>
 			<Add directory="res" />
 			<Add directory="src" />
 		</ResourceCompiler>
+		<Unit filename="res/DialLoop.wav" />
+		<Unit filename="res/FindNumber.wav" />
+		<Unit filename="res/ScreenSaver.rc">
+			<Option compilerVar="WINDRES" />
+		</Unit>
+		<Unit filename="res/SearchNumbers.wav" />
+		<Unit filename="res/Title_mini.wav" />
+		<Unit filename="res/knockknock.wav" />
+		<Unit filename="res/matrix2k.ico" />
+		<Unit filename="res/sprites.bmp" />
 		<Unit filename="src/BaseWindow.cpp" />
 		<Unit filename="src/BaseWindow.h" />
-		<Unit filename="res/DialLoop.wav" />
 		<Unit filename="src/FacesPage.h" />
-		<Unit filename="res/FindNumber.wav" />
 		<Unit filename="src/Matrix/Bob.cpp" />
 		<Unit filename="src/Matrix/Bob.h" />
 		<Unit filename="src/Matrix/FaceCamera.h" />
@@ -77,24 +90,12 @@
 		<Unit filename="src/Matrix/Show.h" />
 		<Unit filename="src/Matrix/StringLine.cpp" />
 		<Unit filename="src/Matrix/StringLine.h" />
-		<Unit filename="res/ScreenSaver.rc">
-			<Option compilerVar="WINDRES" />
-		</Unit>
 		<Unit filename="src/ScreensaverApp.cpp" />
 		<Unit filename="src/ScreensaverApp.h" />
 		<Unit filename="src/ScreensaverWindow.cpp" />
 		<Unit filename="src/ScreensaverWindow.h" />
-		<Unit filename="res/SearchNumbers.wav" />
-		<Unit filename="res/sprites.bmp" />
-		<Unit filename="res/Title_mini.wav" />
-		<Unit filename="res/knockknock.wav" />
 		<Unit filename="src/main.cpp" />
-		<Unit filename="res/matrix2k.ico" />
 		<Unit filename="src/resource.h" />
-		<Extensions>
-			<code_completion />
-			<envvars />
-			<debugger />
-		</Extensions>
+		<Extensions />
 	</Project>
 </CodeBlocks_project_file>

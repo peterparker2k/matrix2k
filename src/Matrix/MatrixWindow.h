@@ -12,6 +12,7 @@
 #include "../ScreensaverWindow.h"
 #include "Bob.h"
 #include "Show.h"
+#include "PreviewRain.h"
 
 class MatrixWindow : public ScreensaverWindow  
 {
@@ -22,6 +23,7 @@ private:
 
 	CBob		Team,Text,Cursor ;
 	Show		*Screen;		
+	PreviewRain	Preview;		// rain in the small preview monitor
 
 public:
 	MatrixWindow();

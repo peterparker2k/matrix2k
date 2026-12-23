@@ -43,6 +43,8 @@ public:
 	static int MatrixShow[14] ;
 	static char * TelNo;
 	static std::string FacePoints;	// Faces camera points "x,y,r;x,y,r;..." in picture pixels
+	static int Colour;			// index in COLOUR_PRESETS or COLOUR_CUSTOM
+	static int CustomColour;	// COLORREF
 	static int FaceMode;		// FACE_MODE_MIXED / _PAN / _ZOOM
 	static int FaceTilt;		// camera banks into curves
 	static int FaceSeconds;		// time until the clearing rain starts

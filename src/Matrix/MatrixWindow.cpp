@@ -1,7 +1,6 @@
 // MatrixWindow.cpp: implementation of the MatrixWindow class.
 //
 //////////////////////////////////////////////////////////////////////
-#include <math.h>
 #include "MatrixWindow.h"
 
 //////////////////////////////////////////////////////////////////////
@@ -30,27 +29,9 @@ void MatrixWindow::paintFirstFrame(HDC hdc)
 }
 void MatrixWindow::paintPreview(HDC hdc)
 {
-	double y,x;
-	const double WI=3.14/180; // 1 Grad
-	RECT bildschirm;
-	GetClientRect(this->hWnd,&bildschirm);
-	HDC ScrDC=GetDC(this->hWnd);
-	FillRect(ScrDC,&bildschirm,(HBRUSH) GetStockObject(BLACK_BRUSH));
-
-	int r=0;
-	static int roff=-1;
-	for (int x2=0 ;x2<360;x2++)
-	{
-		if (r>=60 || r<=0) roff=-roff;
-		r+=roff;
-			y=sin(WI*x2+8*ilter*WI)*40+50;
-			x=sin(WI*x2+2.5*ilter*WI)*40+bildschirm.right/2;
-			SetPixel(ScrDC,(int) x,(int) y,RGB(0,255-4*r,0));
-			SetPixel(ScrDC,(int) (bildschirm.right-x),(int) y,RGB(0,4*r,0));
-	}
-
-	ReleaseDC(hWnd,ScrDC);
-	ilter++;
+	RECT rc;
+	GetClientRect(hWnd,&rc);
+	Preview.paint(hdc,rc.right,rc.bottom);
 }
 void MatrixWindow::paintPreviewFirstFrame(HDC hdc)
 {

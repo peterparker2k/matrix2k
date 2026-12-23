@@ -33,6 +33,8 @@
 #define ID_CANCEL                       1030
 #define IDC_TELNO                       1031
 #define IDC_GITHUB                      1032
+#define IDC_COLOUR                      1033
+#define IDC_COLOUR_STRIP                1034
 #define IDC_FACE_EDITOR                 1040
 #define IDC_FACE_MODE                   1041
 #define IDC_FACE_TILT                   1042

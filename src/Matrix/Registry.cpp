@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "Registry.h"
+#include "Colours.h"
 #include <lmcons.h>
 //////////////////////////////////////////////////////////////////////
 // Konstruktion/Destruktion
@@ -10,8 +11,10 @@
 int CRegistry::MatrixShow[14]={TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, FALSE, FALSE, TRUE, TRUE, TRUE, TRUE};
 char* CRegistry::Message="Default Message";
 char* CRegistry::TelNo="00";
-#define FACEPOINTS_DEFAULT "46,58,40;129,60,40;229,62,32"
+#define FACEPOINTS_DEFAULT "125,53,5;134,49,45;229,66,37;34,61,33"
 std::string CRegistry::FacePoints=FACEPOINTS_DEFAULT;
+int CRegistry::Colour=0;
+int CRegistry::CustomColour=RGB(0,220,200);
 int CRegistry::FaceMode=0;
 int CRegistry::FaceTilt=1;
 int CRegistry::FaceSeconds=90;
@@ -75,6 +78,8 @@ bool CRegistry::ReadRegistry()
 		}
 	}
 	readNumber(sKey,"FLARES",MatrixShow[REGISTRY_FLARES],0,1);
+	readNumber(sKey,"COLOUR",Colour,0,COLOUR_CUSTOM);
+	readNumber(sKey,"COLOUR_CUSTOM",CustomColour,0,0xFFFFFF);
 	readNumber(sKey,"FACE_MODE",FaceMode,0,2);
 	readNumber(sKey,"FACE_TILT",FaceTilt,0,1);
 	readNumber(sKey,"FACE_SECONDS",FaceSeconds,FACE_SECONDS_MIN,FACE_SECONDS_MAX);
@@ -152,6 +157,8 @@ void CRegistry::WriteRegistry()
 	RegSetValueEx(sKey, "FACE",0,REG_DWORD, (CONST BYTE*) &val, sizeof(val));
 	RegSetValueEx(sKey, "FACE_POINTS",0,REG_SZ, (CONST BYTE*) FacePoints.c_str(), FacePoints.size()+1);
 	writeNumber(sKey,"FLARES",MatrixShow[REGISTRY_FLARES]);
+	writeNumber(sKey,"COLOUR",Colour);
+	writeNumber(sKey,"COLOUR_CUSTOM",CustomColour);
 	writeNumber(sKey,"FACE_MODE",FaceMode);
 	writeNumber(sKey,"FACE_TILT",FaceTilt);
 	writeNumber(sKey,"FACE_SECONDS",FaceSeconds);
@@ -208,6 +215,7 @@ void CRegistry::InitDefaults()
 	MatrixShow[REGISTRY_ACT_TIME]	=false;
 	MatrixShow[REGISTRY_MTX_GLITCH]	=false;
 	MatrixShow[REGISTRY_FLARES]	=true;
+	Colour=0;
 
 	std::string str="Neo";
 	std::string strTmp=strOrig1;

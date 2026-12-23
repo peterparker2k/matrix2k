@@ -4,6 +4,7 @@
 
 //#include "screensave.h"
 #include "Bob.h"
+#include "Colours.h"
 #include <climits>
 #include <algorithm>
 #include <math.h>
@@ -126,9 +127,9 @@ void CScreen::Scroll(int Line)
 	}
 }
 
-// Colour gradient "our green": index 0..31 = brightness 0..255.
+// Original colour gradient "our green": index 0..31 = brightness 0..255.
 // Measured from the four colour blocks of the old Sprtdata.bmp.
-static const unsigned char s_gradient[32][3]={	// R,G,B
+static const unsigned char s_green[32][3]={	// R,G,B
 	{0,0,0},	{4,7,6},	{7,13,10},	{10,18,12},
 	{13,24,16},	{14,31,19},	{9,47,14},	{7,56,14},
 	{3,67,14},	{3,67,18},	{2,76,21},	{2,84,19},
@@ -139,6 +140,24 @@ static const unsigned char s_gradient[32][3]={	// R,G,B
 	{0,192,0},	{0,200,0},	{0,206,0},	{0,214,0},
 	{0,222,0},	{0,231,0},	{0,242,0},	{0,254,0}
 };
+static unsigned char s_gradient[32][3];		// gradient in use, filled by SetColour
+static float s_flare[3];					// colour of the flare ends
+
+void CScreen::SetColour(COLORREF colour)
+{
+	int rgb[3]={ GetRValue(colour), GetGValue(colour), GetBValue(colour) };
+	int top=std::max(rgb[0],std::max(rgb[1],rgb[2]));
+	if (top==0) rgb[0]=rgb[1]=rgb[2]=top=1;		// black makes no sense: take white
+	bool green= colour==COLOUR_GREEN;
+	for (int c=0;c<3;c++){
+		// a dark colour is brought to full brightness, its tone stays
+		for (int t=0;t<32;t++)
+			s_gradient[t][c]= green ? s_green[t][c] : (unsigned char)(s_green[t][1]*rgb[c]/top);
+		s_flare[c]=rgb[c]/(float)top;
+	}
+	if (green) s_flare[2]=0.42f;				// bluish ends, like the old flare bars
+}
+
 // brightness (0..255) of a fully lit glyph pixel per level: even steps of 16
 // from almost black up, so the dark half of the Faces picture gets as many
 // steps as the bright half. 128, 149, 198 and 254 are the four old colours.
@@ -238,7 +257,7 @@ RECT CScreen::flareCells()
 }
 
 // Adds the light of the flares to the freshly drawn glyphs: white in the
-// middle, falling off to green like the bars of the old sprite sheet. The light
+// middle, falling off to the chosen colour like the bars of the old sprite sheet. The light
 // is weighted by the glyph pixels, so the text itself flares up; only a faint
 // glow falls on the black around it.
 void CScreen::blendFlares(const RECT& cells)
@@ -255,19 +274,19 @@ void CScreen::blendFlares(const RECT& cells)
 			float core=std::max(0.0f,std::min(1.0f,(0.3f-d)/0.1f));	// white part
 			float fall=std::min(1.0f,(1-d)/0.75f);
 			fall*=fall;
-			float g=255*fall*f.strength;
-			float r=255*core*f.strength;
-			float b=std::max(r,0.42f*g);
+			float white=255*core*f.strength;
+			float tint =255*fall*f.strength;
 			DWORD* p=m_backBits + f.row*CHARHEIGHT*stride + x;
 			for (int y=0;y<CHARHEIGHT;y++, p+=stride){
-				int pr=(*p>>16)&0xFF, pg=(*p>>8)&0xFF, pb=*p&0xFF;
+				int px[3]={ (int)(*p>>16)&0xFF, (int)(*p>>8)&0xFF, (int)*p&0xFF };
 				float glow=0.12f*(1-fabsf(2*y-CHARHEIGHT+1.0f)/CHARHEIGHT);
-				float text=std::min(1.0f,pg/128.0f);
-				float w=std::min(1.0f,text+glow);		// the glow beside the text stays green
-				pr=std::min(255,(int)(pr+r*text));
-				pg=std::min(255,(int)(pg+g*w));
-				pb=std::min(255,(int)(pb+b*text+0.42f*g*(w-text)));
-				*p=(pr<<16)|(pg<<8)|pb;
+				float text=std::min(1.0f,std::max(px[0],std::max(px[1],px[2]))/128.0f);
+				glow=std::min(1.0f-text,glow);			// beside the text, never white
+				for (int c=0;c<3;c++){
+					float t=tint*s_flare[c];
+					px[c]=std::min(255,(int)(px[c]+std::max(white,t)*text+t*glow));
+				}
+				*p=(px[0]<<16)|(px[1]<<8)|px[2];
 			}
 		}
 	}

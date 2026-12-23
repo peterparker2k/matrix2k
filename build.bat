@@ -20,7 +20,7 @@ for %%F in (src\*.cpp src\Matrix\*.cpp) do (
 echo Compiling resources
 windres --include-dir=res --include-dir=src -J rc -O coff -i res\ScreenSaver.rc -o %OBJ%\ScreenSaver.res
 echo Linking
-g++ -static -mwindows -o Release\matrix_reloaded.scr %OBJ%\*.o %OBJ%\ScreenSaver.res -lkernel32 -luser32 -lgdi32 -lwinmm
+g++ -s -static -mwindows -o Release\matrix_reloaded.scr %OBJ%\*.o %OBJ%\ScreenSaver.res -lkernel32 -luser32 -lgdi32 -lwinmm
 if exist Release\matrix_reloaded.scr (echo === BUILD OK: Release\matrix_reloaded.scr ===) else (echo === BUILD FAILED ===)
 ) > build.log 2>&1
 type build.log

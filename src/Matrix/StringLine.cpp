@@ -11,12 +11,14 @@
 CStringLine::CStringLine()
 {
 	Height=20;								//Standardwert bei falschem Aufruf
+	m_fillSpeed=0;
 	InitString();
 	PosY=0;
 }
 CStringLine::CStringLine(int h)
 {
 	Height=h;
+	m_fillSpeed=0;
 	InitString();
 	PosY=0;
 }
@@ -31,6 +33,20 @@ CStringLine::~CStringLine()
 
 char* CStringLine::DisplayString()
 {
+	if (m_fillSpeed>0 && actScroll<=0)		// first drop: fills the screen quickly
+	{
+		m_fillRows+=m_fillSpeed;
+		int rows=(int)m_fillRows;
+		m_fillRows-=rows;
+		PosY-=rows;
+		if (PosY<=Height)					// it is at the bottom
+		{
+			PosY=Height;
+			m_fillSpeed=0;
+			actScroll=ScrollSpeed;
+		}
+		return String+PosY;
+	}
 	// scroll first, then hand out a pointer into the CURRENT string
 	// (the old code returned a pointer into the string it had just freed)
 	if ((actScroll--)<=0)
@@ -83,12 +99,14 @@ void CStringLine::SetHeight(int h)	//Re-define the height of th String..
 	InitString();
 }
 
-void CStringLine::Restart(int delay)
+void CStringLine::Restart(int delay, float rowsPerFrame)
 {
 	delete[] String;
 	InitString();
 	PosY=2*Height;			// end of the string: nothing visible yet
 	actScroll=delay;		// the first scroll step waits this long
+	m_fillSpeed=rowsPerFrame;
+	m_fillRows=0;
 }
 
 int CStringLine::GetPosY()

@@ -76,14 +76,24 @@ void Show::ResetPrintManager()
 
 */
 
-#define RAIN_START_SPREAD	100		// frames (50 ms) over which the first drops enter the screen
+// Filling and clearing the screen takes the same time on every screen size.
+// All times in frames (50 ms).
+#define FILL_SPREAD			90		// the drops enter the screen within this time
+#define FILL_FALL_MIN		40		// time of the fastest and the slowest drop
+#define FILL_FALL_MAX		120		// from the top to the bottom
+
+// rows per frame of a drop that fills or clears the screen
+float Show::fillSpeed()
+{
+	return Height/(float)(FILL_FALL_MIN+rand()%(FILL_FALL_MAX-FILL_FALL_MIN+1));
+}
 
 void Show::startRain()
 {
 	if (m_rainRunning)
 		return;
 	for (int x=0;x<Width;x++)
-		m_ptrLines[x].Restart(rand()%RAIN_START_SPREAD);
+		m_ptrLines[x].Restart(rand()%FILL_SPREAD,fillSpeed());
 	m_rainRunning=true;
 }
 
@@ -219,7 +229,7 @@ void Show::flareLine(int row, int left, int len, int total)
 		m_flGlow=1;
 		if (len==total){
 			m_swRow=row; m_swLeft=left; m_swTotal=total;
-			m_swStart=timeGetTime() | 1;		// never 0
+			m_swStart=timeGetTime() & ~1;		// even, so never in the future
 		}
 	}
 	m_flLen=len;
@@ -937,8 +947,8 @@ bool Show::ShowFaces()
 	if (!m_facesClearing && timeGetTime()-m_facesStart>CRegistry::FaceSeconds*1000u){
 		m_facesClearing=true;
 		for (int x=0;x<Width;x++){
-			m_wipeY[x]=-(float)(rand()%(Height/2+1)) - 1;
-			m_wipeSpeed[x]=0.4f+(rand()%100)/100.0f;	// rows per frame
+			m_wipeSpeed[x]=fillSpeed();
+			m_wipeY[x]=-1-m_wipeSpeed[x]*(rand()%FILL_SPREAD);	// starts a little later
 		}
 	}
 	if (m_facesClearing){

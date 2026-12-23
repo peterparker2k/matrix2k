@@ -11,7 +11,7 @@
 
 ScreensaverWindow::ScreensaverWindow()
 {
-	iTimerRate=50;
+	iTimerRate=25;
 	idTimer=0;
 	isFirstFrame=true;
 	mousePos.x=-1;
@@ -31,8 +31,8 @@ void ScreensaverWindow::paint(HDC hdc)
 void ScreensaverWindow::paintFirstFrame(HDC hdc)
 {
 		int i=SetDIBitsToDevice(hdc,
-				0, 
-				0, 
+				0,
+				0,
 				rctPosition.right,
 				rctPosition.bottom,
 				0,0,
@@ -57,7 +57,7 @@ LRESULT ScreensaverWindow::windowProc(HWND hwnd,  UINT uMsg,   WPARAM wParam,  L
 	      idTimer=SetTimer(hwnd,0,iTimerRate,NULL);
 	  } break;
 	  case WM_TIMER:
-	  { 
+	  {
 			HDC dc= GetDC(hwnd);
 			if (isFirstFrame){
 				switch (iScreensaverMode)
@@ -90,12 +90,12 @@ LRESULT ScreensaverWindow::windowProc(HWND hwnd,  UINT uMsg,   WPARAM wParam,  L
 				break;
 			if (mousePos.x==-1 && mousePos.y==-1)
 			{
-				mousePos.x = LOWORD(lParam);  // horizontal position of cursor 
-				mousePos.y = HIWORD(lParam);  // vertical position of cursor 
+				mousePos.x = LOWORD(lParam);  // horizontal position of cursor
+				mousePos.y = HIWORD(lParam);  // vertical position of cursor
 				break;
 			}else{
-				int PosX = LOWORD(lParam);  
-				int PosY = HIWORD(lParam);  
+				int PosX = LOWORD(lParam);
+				int PosY = HIWORD(lParam);
 				if (abs(mousePos.x-PosX)<1 && abs(mousePos.y-PosY)<1)
 					break;
 			}
@@ -109,7 +109,7 @@ LRESULT ScreensaverWindow::windowProc(HWND hwnd,  UINT uMsg,   WPARAM wParam,  L
 	  case WM_CLOSE:
 		{
 			static bool blnPasswordChecking=false;
-			if (iScreensaverMode==SS_MODE_PREVIEW) 
+			if (iScreensaverMode==SS_MODE_PREVIEW)
 				break;
 			if ((blnUsePassword == 0) && (iScreensaverMode==SS_MODE_SAVER))
 				DestroyWindow( hwnd );
@@ -136,8 +136,8 @@ LRESULT ScreensaverWindow::windowProc(HWND hwnd,  UINT uMsg,   WPARAM wParam,  L
 		}	break;
 	  case WM_DESTROY:
 			PostQuitMessage(0);
-			if (idTimer!=0) 
-				KillTimer(hwnd,idTimer); 
+			if (idTimer!=0)
+				KillTimer(hwnd,idTimer);
 			idTimer=0;
 
 	}
@@ -162,12 +162,12 @@ void ScreensaverWindow::GetRegSettings()
 	HKEY skey;
 	DWORD valtype, valsize, val;
 
-    res = RegOpenKeyEx( HKEY_CURRENT_USER, "Control Panel\\Desktop", 0, 
+    res = RegOpenKeyEx( HKEY_CURRENT_USER, "Control Panel\\Desktop", 0,
 						KEY_ALL_ACCESS, &skey );
     if( res != ERROR_SUCCESS )
 		return;
     valsize = sizeof( val );
-	res = RegQueryValueEx( skey, "ScreenSaveUsePassword", 0, &valtype, 
+	res = RegQueryValueEx( skey, "ScreenSaveUsePassword", 0, &valtype,
 						   (LPBYTE)&val, &valsize );
 	if( res == ERROR_SUCCESS )
 		blnUsePassword = val;	// if successful we know if a password is required
@@ -183,12 +183,12 @@ BOOL ScreensaverWindow::VerifyPassword(HWND hwnd)
 	// and the system manages passwords. Under '95, we call VerifyScreenSavePwd.
 	// This checks the appropriate registry key and, if necessary,
 	// pops up a verify dialog
-	OSVERSIONINFO osv; 
-	osv.dwOSVersionInfoSize=sizeof(osv); 
+	OSVERSIONINFO osv;
+	osv.dwOSVersionInfoSize=sizeof(osv);
 	GetVersionEx(&osv);
 
 	HINSTANCE hpwdcpl=::LoadLibrary("PASSWORD.CPL");
-	if (hpwdcpl==NULL) 
+	if (hpwdcpl==NULL)
 	{
 //		DEBUG("Unable to load PASSWORD.CPL. Aborting\n");
 		return TRUE;
@@ -214,7 +214,7 @@ BOOL ScreensaverWindow::VerifyPassword(HWND hwnd)
     ShowCursor( TRUE );
 	// call PASSWORD.CPL library function -Ivo
 	BOOL bres=VerifyScreenSavePwd(hwnd);
-	
+
 	ShowCursor( FALSE ) ;
 	FreeLibrary(hpwdcpl);
 

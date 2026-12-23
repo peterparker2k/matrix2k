@@ -3,23 +3,35 @@
 [![Build](https://github.com/peterparker2k/matrix2k/actions/workflows/build.yml/badge.svg)](https://github.com/peterparker2k/matrix2k/actions/workflows/build.yml)
 
 A Matrix screensaver for Windows: falling code, the phone trace, *Hello Neo*,
-and faces that appear out of the rain. Started in 2003, still raining.
+and faces that appear out of the rain.
+
+First released in summer 1999, shortly after the first movie. Still raining.
+
+*When you look into the matrix, the matrix looks at you!*
 
 <p>
-  <img src="docs/rain.png" height="400" alt="Title typed over the code rain, with a flare running across it">
-  <img src="docs/faces.png" height="400" alt="Part of a face made of Matrix code">
+  <img src="docs/rain.png" height="400" alt="Code rain">
+  <img src="docs/faces.png" height="400" alt="Faces">
 </p>
 
-## The shows
+## Five parts
 
-They run one after another. Each one can be switched off in the settings.
+- **Title & Credits**
+- **Telephone Sequence**
+- **Hello Neo**
+- **Matrix Code**
+- **Faces**
 
-- **Title & Credits**: typed out title 
-- **Telephone Sequence**: traces a phone number, which you can choose
-- **Hello Neo**: the original message, your user name, or your own text
-- **Matrix Code**: the code rain, with optional glitches
-- **Faces**: when you look into the matrix, the matrix looks at you!
+## Install
 
+1. Download the zip from the
+   [latest release](https://github.com/peterparker2k/matrix2k/releases/latest)
+   and unzip it.
+2. Right-click `matrix_reloaded.scr` and choose **Install**, or **Test** to
+   just watch it.
+
+It is a single file for 64-bit Windows and needs nothing else. The file is not
+signed, so Windows may warn you about it.
 
 ## Settings
 
@@ -29,15 +41,23 @@ The **Faces** tab has an editor for the camera's route: click to add a point,
 drag to move it, use the mouse wheel to change its size, right-click to delete
 it. *Preview path* shows the camera's moves right in the dialog.
 
-## Install
+## History
 
-Build it (see below), then right-click `matrix_reloaded.scr` and choose
-**Install**, or **Test** to just watch it. It is a single file and needs no
-other DLLs than the ones that come with Windows.
+| Year | |
+|---|---|
+| 1999 | First release |
+| 2003 | Multi-monitor version |
+| 2015 | Source code moves to GitHub |
+| 2020 | V2.23: better drawing across screens of different sizes |
+| 2026 | V2.27: 64-bit, the Faces show with its route editor, light flares, much faster drawing |
 
 ## Build
 
-You need [Code::Blocks](https://www.codeblocks.org/) with MinGW-w64 (64-bit).
+GitHub builds every change. The finished file is attached to each run on the
+[Actions](https://github.com/peterparker2k/matrix2k/actions) tab.
+
+To build it yourself, you need [Code::Blocks](https://www.codeblocks.org/) with
+MinGW-w64 (64-bit).
 
 - **Code::Blocks:** open `ScreenSaver.cbp`, choose the target *Win32 Release*
   and build.

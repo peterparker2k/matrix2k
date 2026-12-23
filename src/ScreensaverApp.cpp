@@ -3,6 +3,8 @@
 //////////////////////////////////////////////////////////////////////
 #include "ScreensaverApp.h"
 #include "FacesPage.h"
+#include "Matrix/Colours.h"
+#include <commdlg.h>
 #include <shellapi.h>
 #include <commctrl.h>
 
@@ -35,6 +37,7 @@ int ScreensaverApp::init()
 {
 	CRegistry::InitDefaults();
 	CRegistry::ReadRegistry();
+	CScreen::SetColour(chosenColour(CRegistry::Colour,CRegistry::CustomColour));
 	return 0;
 }
 
@@ -149,6 +152,10 @@ void initDlg(HWND hDlg);
 void readDlg(HWND hDlg);
 static void updateTweaks(HWND hDlg);
 static void addTweakHints(HWND hDlg);
+static void showColour(HWND hDlg);
+static void pickCustomColour(HWND hDlg);
+static void drawColourStrip(const DRAWITEMSTRUCT* item);
+static int s_colour, s_customColour;	// choice in the dialog, saved with OK
 
 static bool s_settingsOk=false;		// OK was pressed
 
@@ -239,6 +246,9 @@ INT_PTR CALLBACK ScreensaverApp::DialogProc(HWND hDlg, UINT uMsg, WPARAM wParam,
     {
 	case WM_INITDIALOG:
 		{
+			for (int i=0;i<COLOUR_CUSTOM;i++)
+				SendDlgItemMessage(hDlg,IDC_COLOUR,CB_ADDSTRING,0,(LPARAM)COLOUR_PRESETS[i].name);
+			SendDlgItemMessage(hDlg,IDC_COLOUR,CB_ADDSTRING,0,(LPARAM)"Custom...");
 			initDlg(hDlg);
 			addTweakHints(hDlg);
 			// the GitHub address looks like a link: same font, underlined
@@ -263,8 +273,14 @@ INT_PTR CALLBACK ScreensaverApp::DialogProc(HWND hDlg, UINT uMsg, WPARAM wParam,
 			return brush;
 		}
 		break;
+	case WM_DRAWITEM:
+		if (wParam==IDC_COLOUR_STRIP){
+			drawColourStrip((DRAWITEMSTRUCT*)lParam);
+			return TRUE;
+		}
+		break;
 	case WM_SETCURSOR:
-		if ((HWND)wParam==GetDlgItem(hDlg,IDC_GITHUB)){
+		if ((HWND)wParam==GetDlgItem(hDlg,IDC_GITHUB) || (HWND)wParam==GetDlgItem(hDlg,IDC_COLOUR_STRIP)){
 			SetCursor(LoadCursor(NULL,IDC_HAND));
 			SetWindowLongPtr(hDlg,DWLP_MSGRESULT,TRUE);
 			return TRUE;
@@ -282,6 +298,22 @@ INT_PTR CALLBACK ScreensaverApp::DialogProc(HWND hDlg, UINT uMsg, WPARAM wParam,
 						GetDlgItemText(hDlg,IDC_GITHUB,url,sizeof(url));
 						ShellExecute(hDlg,"open",url,NULL,NULL,SW_SHOWNORMAL);
 					}
+					return TRUE;
+				case IDC_COLOUR:
+					if (HIWORD(wParam)==CBN_SELCHANGE || HIWORD(wParam)==CBN_CLOSEUP){
+						int choice=(int)SendDlgItemMessage(hDlg,IDC_COLOUR,CB_GETCURSEL,0,0);
+						if (choice==s_colour)
+							return TRUE;
+						if (choice!=COLOUR_CUSTOM){
+							s_colour=choice;
+							showColour(hDlg);
+						}else if (!SendDlgItemMessage(hDlg,IDC_COLOUR,CB_GETDROPPEDSTATE,0,0))
+							pickCustomColour(hDlg);		// not while the list is still open
+					}
+					return TRUE;
+				case IDC_COLOUR_STRIP:			// a click on the strip opens the colour dialog, too
+					if (HIWORD(wParam)==STN_CLICKED)
+						pickCustomColour(hDlg);
 					return TRUE;
 				case ID_DEFAULT:
 					{
@@ -454,6 +486,49 @@ int ScreensaverApp::InterpreteCommandLine()
 
 
 // **************************** CONFIGURATIONSDIALOG ************************************
+// shows s_colour in the list and in the strip
+static void showColour(HWND hDlg)
+{
+	CScreen::SetColour(chosenColour(s_colour,s_customColour));
+	SendDlgItemMessage(hDlg,IDC_COLOUR,CB_SETCURSEL,s_colour,0);
+	InvalidateRect(GetDlgItem(hDlg,IDC_COLOUR_STRIP),NULL,FALSE);
+}
+
+static void pickCustomColour(HWND hDlg)
+{
+	static COLORREF own[16];		// "custom colors" boxes of the Windows dialog
+	static bool open=false;			// the list reports a choice twice
+	if (open) return;
+	open=true;
+	CHOOSECOLOR cc;
+	ZeroMemory(&cc,sizeof(cc));
+	cc.lStructSize=sizeof(cc);
+	cc.hwndOwner=hDlg;
+	cc.rgbResult=chosenColour(s_colour,s_customColour);
+	cc.lpCustColors=own;
+	cc.Flags=CC_RGBINIT|CC_FULLOPEN;
+	if (ChooseColor(&cc)){
+		s_colour=COLOUR_CUSTOM;
+		s_customColour=cc.rgbResult;
+	}
+	open=false;
+	showColour(hDlg);				// after Cancel this selects the old entry again
+}
+
+// the brightness levels of the show, from dark to bright
+static void drawColourStrip(const DRAWITEMSTRUCT* item)
+{
+	RECT rc=item->rcItem;
+	int w=rc.right-rc.left;
+	for (int l=0;l<LEVELS;l++){
+		DWORD c=CScreen::LevelColour(l,15);
+		RECT part={ rc.left+w*l/LEVELS, rc.top, rc.left+w*(l+1)/LEVELS, rc.bottom };
+		HBRUSH brush=CreateSolidBrush(RGB((c>>16)&0xFF,(c>>8)&0xFF,c&0xFF));
+		FillRect(item->hDC,&part,brush);
+		DeleteObject(brush);
+	}
+}
+
 // Mouse-over hints that explain why a tweak is greyed out. They belong to the
 // page, not to the checkbox: a disabled control passes the mouse on to the page,
 // an enabled one keeps it. So a hint only appears while its box is greyed out.
@@ -539,10 +614,15 @@ void initDlg(HWND hDlg)
 	tmp=GetDlgItem(hDlg, IDC_MTX_GLITCH);
 	EnableWindow(tmp,CRegistry::MatrixShow[REGISTRY_CODE]);
 	updateTweaks(hDlg);
+	s_colour=CRegistry::Colour;
+	s_customColour=CRegistry::CustomColour;
+	showColour(hDlg);
 }
 
 void readDlg(HWND hDlg)
 {
+	CRegistry::Colour=s_colour;
+	CRegistry::CustomColour=s_customColour;
 	char* cMessage=new char[1024];
 	delete CRegistry::TelNo;
 	CRegistry::TelNo = new char[12];

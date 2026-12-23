@@ -51,6 +51,7 @@ public:
 	int GetIntensity(int x, int y);
 	void SetLevel(int x, int y, int level);		// 0..LEVELS-1
 	int GetLevel(int x, int y);
+	static void  SetColour(COLORREF colour);		// colour of everything that is drawn from now on
 	static DWORD LevelColour(int level, int grey);	// colour of a glyph pixel, grey 0..15
 	void AddChar(int x,int y,int wert);
 	int m_iCursor_Y;

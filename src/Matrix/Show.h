@@ -43,6 +43,7 @@ private:
 	CStringLine *m_ptrLines;
 	bool m_rainRunning;				// false: the next rain show starts with an empty screen
 	void startRain();				// lets the rain begin at the top, if it is not running yet
+	float fillSpeed();
 	// --- flares on typed text ---
 	void flareLine(int row, int left, int len, int total);	// call per frame for the line being typed
 	void flareFrame();				// turns the state below into this frame's flares
