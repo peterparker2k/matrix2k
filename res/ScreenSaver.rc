@@ -4,7 +4,7 @@
 
 #include "resource.h"
 #include "resource.hm"
-#include "afxres.h"
+#include <windows.h>
 
 LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
 #pragma code_page(1252)

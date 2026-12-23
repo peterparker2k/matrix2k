@@ -16,32 +16,28 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    runs-on: windows-2025
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install MinGW-w64
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64
-
-      # same options as in ScreenSaver.cbp and build.bat
+      # Visual Studio, because virus scanners often raise false alarms for
+      # small unsigned MinGW programs. /MT: a single file, no extra DLLs.
       - name: Build
+        shell: cmd
         run: |
-          mkdir -p Release/obj
-          for f in src/*.cpp src/Matrix/*.cpp; do
-            echo "Compiling $f"
-            x86_64-w64-mingw32-g++ -O2 -W -fexceptions \
-              -DWIN32 -DNDEBUG -D_WINDOWS -D_MBCS \
-              -c "$f" -o "Release/obj/$(basename "$f" .cpp).o"
-          done
-          x86_64-w64-mingw32-windres --include-dir=res --include-dir=src \
-            -J rc -O coff -i res/ScreenSaver.rc -o Release/obj/ScreenSaver.res
-          x86_64-w64-mingw32-g++ -s -static -mwindows -o Release/matrix_reloaded.scr \
-            Release/obj/*.o Release/obj/ScreenSaver.res \
-            -lkernel32 -luser32 -lgdi32 -lwinmm
-          ls -l Release/matrix_reloaded.scr
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          mkdir Release\obj
+          rc /nologo /I src /I res /fo Release\obj\ScreenSaver.res res\ScreenSaver.rc
+          if errorlevel 1 exit /b 1
+          cl /nologo /MP /O2 /MT /EHsc /W3 /source-charset:windows-1252 /execution-charset:windows-1252 ^
+            /DWIN32 /DNDEBUG /D_WINDOWS /D_MBCS /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS ^
+            /FoRelease\obj\ src\*.cpp src\Matrix\*.cpp ^
+            /link /OUT:Release\matrix_reloaded.scr /SUBSYSTEM:WINDOWS /MANIFEST:EMBED ^
+            Release\obj\ScreenSaver.res kernel32.lib user32.lib gdi32.lib winmm.lib advapi32.lib shell32.lib comdlg32.lib
+          if errorlevel 1 exit /b 1
+          dir Release\matrix_reloaded.scr
 
       - uses: actions/upload-artifact@v7
         with:
