@@ -1,10 +1,13 @@
 # Builds the screensaver on every push. The finished matrix_reloaded.scr is
 # attached to the run: Actions tab, open the run, "Artifacts" at the bottom.
+# A version tag (V2.2.8) also prepares a draft release: zip, SHA-256 sums and
+# a signed attestation that GitHub built these files from this source.
 name: Build
 
 on:
   push:
     branches: [master]
+    tags: ['V*']
   pull_request:
   workflow_dispatch:        # "Run workflow" button on the Actions tab
 
@@ -35,7 +38,7 @@ jobs:
           done
           x86_64-w64-mingw32-windres --include-dir=res --include-dir=src \
             -J rc -O coff -i res/ScreenSaver.rc -o Release/obj/ScreenSaver.res
-          x86_64-w64-mingw32-g++ -static -mwindows -o Release/matrix_reloaded.scr \
+          x86_64-w64-mingw32-g++ -s -static -mwindows -o Release/matrix_reloaded.scr \
             Release/obj/*.o Release/obj/ScreenSaver.res \
             -lkernel32 -luser32 -lgdi32 -lwinmm
           ls -l Release/matrix_reloaded.scr
@@ -45,3 +48,63 @@ jobs:
           name: matrix_reloaded
           path: Release/matrix_reloaded.scr
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/V')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write           # create the draft release
+      id-token: write           # sign the attestation
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: matrix_reloaded
+          path: dist
+
+      - name: Zip and SHA-256
+        run: |
+          cp LICENSE dist/
+          cd dist
+          zip "matrix2k-$GITHUB_REF_NAME.zip" matrix_reloaded.scr LICENSE
+          sha256sum "matrix2k-$GITHUB_REF_NAME.zip" matrix_reloaded.scr > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/attest@v4
+        with:
+          subject-path: |
+            dist/*.zip
+            dist/matrix_reloaded.scr
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          zip="matrix2k-$GITHUB_REF_NAME.zip"
+          hash=$(sha256sum matrix_reloaded.scr | cut -d' ' -f1)
+          {
+            echo "## What's new"
+            echo
+            echo "- "
+            echo
+            echo "## Check your download"
+            echo
+            echo "SHA-256:"
+            echo '```'
+            cat SHA256SUMS.txt
+            echo '```'
+            echo "- [Virus scan of matrix_reloaded.scr on VirusTotal](https://www.virustotal.com/gui/file/$hash)"
+            echo "- Built by GitHub from this source code. To verify it with the [GitHub CLI](https://cli.github.com):"
+            echo '```'
+            echo "gh attestation verify $zip -R $GITHUB_REPOSITORY"
+            echo '```'
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag --title "Matrix2k $GITHUB_REF_NAME" --notes-file notes.md \
+            "$zip" SHA256SUMS.txt

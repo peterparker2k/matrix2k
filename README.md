@@ -37,6 +37,9 @@ signed, so Windows may warn you about it.
 
 <img src="docs/settings.png" alt="Settings dialog, General tab">
 
+The rain comes in green, blue, red, amber, purple, white or any **color** you
+pick yourself.
+
 The **Faces** tab has an editor for the camera's route: click to add a point,
 drag to move it, use the mouse wheel to change its size, right-click to delete
 it. *Preview path* shows the camera's moves right in the dialog.
@@ -50,6 +53,7 @@ it. *Preview path* shows the camera's moves right in the dialog.
 | 2015 | Source code moves to GitHub |
 | 2020 | V2.23: better drawing across screens of different sizes |
 | 2026 | V2.27: 64-bit, the Faces show with its route editor, light flares, much faster drawing |
+| 2026 | V2.28: choose your color, clearer settings, code rain in the preview, faster fill and clear, 40 FPS, new Faces route |
 
 ## Build
 

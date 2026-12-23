@@ -56,7 +56,6 @@
 		</Build>
 		<Compiler>
 			<Add option="-fexpensive-optimizations" />
-			<Add option="-Os" />
 		</Compiler>
 		<ResourceCompiler>
 			<Add directory="res" />
@@ -75,11 +74,7 @@
 		<Unit filename="src/BaseWindow.cpp" />
 		<Unit filename="src/BaseWindow.h" />
 		<Unit filename="src/FacesPage.h" />
-		<Unit filename="src/Matrix/Bob.cpp" />
-		<Unit filename="src/Matrix/Bob.h" />
 		<Unit filename="src/Matrix/FaceCamera.h" />
-		<Unit filename="src/Matrix/MatrixGlitch.cpp" />
-		<Unit filename="src/Matrix/MatrixGlitch.h" />
 		<Unit filename="src/Matrix/MatrixWindow.cpp" />
 		<Unit filename="src/Matrix/MatrixWindow.h" />
 		<Unit filename="src/Matrix/Registry.cpp" />
