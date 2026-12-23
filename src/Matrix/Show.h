@@ -83,8 +83,6 @@ private:
 	std::vector<int> m_denseGlyphs;	// glyphs that can show the brightest spots
 	void initGlyphTable(const DWORD* sheet, int sheetW);
 	unsigned char* m_faceShown;		// per cell: already revealed by the rain
-	float* m_wipeY;					// clear phase: row of the clearing drop per column
-	float* m_wipeSpeed;
 	DWORD m_facesStart;				// timeGetTime() at show start, 0 = not running
 	bool  m_facesClearing;
 	bool  m_facesDone;				// this screen is cleared and waits for the others

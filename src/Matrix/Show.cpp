@@ -42,8 +42,6 @@ Show::Show(int w, int h) : CScreen(w,h)
 	m_faceDense=new unsigned char[cells];
 	m_faceUseDense=new bool[cells];
 	m_faceShown=new unsigned char[cells];
-	m_wipeY=new float[Width];
-	m_wipeSpeed=new float[Width];
 	m_gaps=new Gap[Width];
 	m_facesStart=0;
 	m_facesClearing=false;
@@ -62,8 +60,6 @@ Show::~Show()
 	delete[] m_faceDense;
 	delete[] m_faceUseDense;
 	delete[] m_faceShown;
-	delete[] m_wipeY;
-	delete[] m_wipeSpeed;
 	delete[] m_gaps;
 }
 
@@ -653,14 +649,14 @@ bool Show::ShowTitle(bool fullscreen)	//Fullscreen means without matrix in Backg
 //###################### Faces Show ###############################
 // The picture from sprites.bmp, fitted whole onto the screen, made of Matrix
 // glyphs in the generated brightness levels. The rain reveals it, keeps falling
-// over it, and after CRegistry::FaceSeconds a last rain clears the screen top down.
+// over it. After CRegistry::FaceSeconds the picture fades out and the rain runs out.
 
-#define WIPE_TRAIL		4		// bright cells behind a clearing drop
 #define GAP_MIN			0.2f	// length of the empty bar behind a string,
 #define GAP_MAX			0.7f	// as part of the screen height
 #define RAIN_GAIN_HEAD	2.2f	// light of the rain strings compared to the picture: near the head
 #define RAIN_GAIN_MIN	1.3f	// and one screen height above it
 #define FACES_FADEIN	15000	// ms for the picture to fade in under the rain
+#define FACES_FADEOUT	3000	// ms at the end
 
 #define PI_F			3.14159265f
 
@@ -890,6 +886,15 @@ bool Show::ShowFaces()
 	// fade-in progress 0..1 for the whole picture
 	float fade=(timeGetTime()-m_facesStart)/(float)FACES_FADEIN;
 	if (fade>1) fade=1;
+	// the end: no new strings, the last ones run out while the picture fades away
+	int over=(int)(timeGetTime()-m_facesStart)-CRegistry::FaceSeconds*1000;
+	if (over>0){
+		if (!m_facesClearing)
+			for (int x=0;x<Width;x++) m_ptrLines[x].Finish(fillSpeed());
+		m_facesClearing=true;
+		fade=1-over/(float)FACES_FADEOUT;
+	}
+	bool done=m_facesClearing && fade<=0;
 	m_cam.update(timeGetTime());
 	renderFaces();
 	SetCrypto(true);
@@ -904,6 +909,7 @@ bool Show::ShowFaces()
 		// row of the bright head; runs on below the screen once the drop has left it
 		int headRow=2*Height-m_ptrLines[x].GetPosY();
 		moveGap(x,headRow);
+		if (m_ptrLines[x].GetPosY()>0) done=false;	// this string is still falling
 		// combine rain and picture: each cell shows the brighter of the two
 		for (int y=0;y<Height;y++){
 			int i=y*Width+x;
@@ -934,7 +940,7 @@ bool Show::ShowFaces()
 				SetCell(x,y,GLYPH_SPACE<<LEVEL_BITS);
 			}else if (pic>0){
 				SetCell(x,y,(PictureGlyph(i)<<LEVEL_BITS)|(pic-1));
-			}else if (f>0){
+			}else if (f>0 || m_facesClearing){
 				// black here now: remove what the moving picture left behind
 				// (f==0: not faded in yet, the old rain may still stand)
 				SetCell(x,y,GLYPH_SPACE<<LEVEL_BITS);
@@ -942,42 +948,19 @@ bool Show::ShowFaces()
 		}
 	}
 
-	// --- clear phase: one last drop per column, black above it ---
-	if (!m_facesClearing && timeGetTime()-m_facesStart>CRegistry::FaceSeconds*1000u){
-		m_facesClearing=true;
-		for (int x=0;x<Width;x++){
-			m_wipeSpeed[x]=fillSpeed();
-			m_wipeY[x]=-1-m_wipeSpeed[x]*(rand()%FILL_SPREAD);	// starts a little later
-		}
-	}
-	if (m_facesClearing){
-		bool done=true;
-		for (int x=0;x<Width;x++){
-			m_wipeY[x]+=m_wipeSpeed[x];
-			int head=(int)m_wipeY[x];
-			if (head-WIPE_TRAIL<Height) done=false;
-			for (int y=0;y<Height && y<=head;y++){
-				int behind=head-y;			// 0 = the drop itself
-				if (behind>=WIPE_TRAIL)
-					SetCell(x,y,GLYPH_SPACE<<LEVEL_BITS);
-				else
-					SetCell(x,y,((rand()%MATRIX_GLYPHS)<<LEVEL_BITS) | INTENSITY_TO_LEVEL(3-behind));
-			}
-		}
-		if (done){
-			m_facesStart=0;
-			m_facesClearing=false;
-			m_cam.pause(timeGetTime());		// the next run continues the route here
-			Clear();
-			Print(-1,-1,"");		// no cursor on the black screen
-			SetCrypto(false);
-			m_facesDone=true;
-			m_rainRunning=false;	// screen is black: the next rain starts at the top
-			if (++s_facesDoneCount<iWindowIDCounter)
-				return false;		// others are still clearing
-			s_facesDoneCount=0;		// last one: on to the next show
-			return true;
-		}
+	if (done){
+		m_facesStart=0;
+		m_facesClearing=false;
+		m_cam.pause(timeGetTime());		// the next run continues the route here
+		Clear();
+		Print(-1,-1,"");		// no cursor on the black screen
+		SetCrypto(false);
+		m_facesDone=true;
+		m_rainRunning=false;	// screen is black: the next rain starts at the top
+		if (++s_facesDoneCount<iWindowIDCounter)
+			return false;		// others are still clearing
+		s_facesDoneCount=0;		// last one: on to the next show
+		return true;
 	}
 	Print(-1,-1,"");		// no cursor
 	return false;
