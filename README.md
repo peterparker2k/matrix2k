@@ -49,11 +49,16 @@ it. *Preview path* shows the camera's moves right in the dialog.
 | Year | |
 |---|---|
 | 1999 | First release |
+| 2000 | V1.1 with working password protection, then Matrix2k (V2.0 and V2.1): sound, settings dialog, Windows 2000 |
 | 2003 | Multi-monitor version |
 | 2015 | Source code moves to GitHub |
 | 2020 | V2.23: better drawing across screens of different sizes |
 | 2026 | V2.27: 64-bit, the Faces show with its route editor, light flares, much faster drawing |
 | 2026 | V2.28: choose your color, clearer settings, code rain in the preview, faster fill and clear, 40 FPS, new Faces route |
+
+The original website from 1999 to 2002 is preserved at
+[peterparker2k.github.io/matrix2k/thornbush](https://peterparker2k.github.io/matrix2k/thornbush/),
+with the (old) news, the (closed) forum and all old downloads.
 
 ## Build
 

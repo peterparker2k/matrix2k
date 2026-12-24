@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<HTML>
+<HEAD>
+<meta charset="utf-8">
+<TITLE>
+Entering The Matrix
+</TITLE>
+<script language="JavaScript">
+aktiv = window.setInterval("Farbe()",1000);
+<!--
+i = 0, farbe = 1;
+function Farbe()
+{
+  if(farbe==1)
+  {
+    window.clearInterval(aktiv);
+    document.bgColor="#007744"; farbe=2;
+    aktiv = window.setInterval("Farbe()",Math.random()*30);
+  }  else
+  {
+    window.clearInterval(aktiv);
+    document.bgColor="#000400"; farbe=1;
+    aktiv = window.setInterval("Farbe()",Math.random()*8000);  }
+}
+
+//-->
+</script>
+</HEAD>
+<BODY bgColor=#000400 BACKGROUND="images/matrix_background.gif" alink=33ff33 vlink=55dd22 link=22bb44>
+<FONT face=verdana color=#32cd32>
+
+<img src="images/Trinity.gif" border="0" width="73" height="843">
+</BODY>
+</HTML>

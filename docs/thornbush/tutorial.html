@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<HTML>
+<HEAD>
+<meta charset="utf-8">
+<TITLE>
+Entering The Matrix - Screensaver Tutorial
+</TITLE>
+<script language="JavaScript">
+aktiv = window.setInterval("Farbe()",1000);
+<!--
+i = 0, farbe = 1;
+function Farbe()
+{
+  if(farbe==1)
+  {
+    window.clearInterval(aktiv);
+    document.bgColor="#007744"; farbe=2;
+    aktiv = window.setInterval("Farbe()",Math.random()*30);
+  }  else
+  {
+    window.clearInterval(aktiv);
+    document.bgColor="#000400"; farbe=1;
+    aktiv = window.setInterval("Farbe()",Math.random()*8000);  }
+}
+//-->
+</script>
+
+</HEAD>
+
+
+<BODY bgColor=#000400 BACKGROUND="images/matrix_background.gif" alink=33ff33 vlink=55dd22 link=22bb44>
+<FONT face=verdana color=#32cd32>
+<b>Screensaver Tutorial</b><br>
+I received many questions about the Matrix Screensaver, so I know many people want to make their own Screensavers.
+And it is not very difficult. Here is a little summary, how you can make a screensaver, like the Matrix Screensaver:<br>
+But before we start, I have to warn you: It is not that difficult, to create a screensaver, but you have to know some backgrounds.
+You should be familiar with C++ (better with Visual C++) or a comparable language. If you do not know, what C++ is, you won't
+find any interesting information. I think you should use some Director-like programs, to create your screensaver, search the net
+for 'Screensaver' and 'tutorial'.<br>
+If you have some Experience in C++, I will give you the last Informations, to create a screensaver from each .exe you
+have made so far!<br>
+<a name="Content">
+<Center><h3><b>Contents</b></h3>
+<a href="#Interface">The Screensaver Interface</a><br>
+<a href="#Configuration">Configurations Dialog</a><br>
+<a href="#Registry">How to use the Registry</a><br>
+<a href="#Screensaver">The Screensaver</a><br>
+<a href="#DirectDraw">DirectDraw Initialization</a><br>
+<a href="#Preview">The Preview Window</a><br>
+</center>
+<a name="Interface">
+<Center><h3><b><a href="#Content" alt="back to contents">The Screensaver Interface</a></b></h3></center>
+A screensaver has to interface with your OS(Windows 9x/NT/2000 in our case). Windows has made a very easy to use
+Interface (easier as all other stuff I know from them!). A screensaver is just a normal .exe-file, which was renamed to .scr!
+All other communication is going through Command-Line arguments. So if you want to start the Configuration Dialog, you have
+to add a " -c" to the screensaver name. for the Screensaver animation you have to add " -s".<br>
+There are three different arguments:
+<table border=1 cellpadding=0 cellspacing=0><tr>
+<td width="50px"><font color="00ff00"><a href="#Configuration">" -c"</a></font></td>
+<td><font color="00ff00">
+This arguments means, That the Configure Dialog should be shown.. So if the program starts, it should show the Configure Dialog.
+In this Dialog you should wait for the OK-Button, write all UserData into the <b><a href="#Registry">Registry</a></b> and exit your screensaver. This value is
+<b>default</b>, so if you made an .exe file and you are not receiving an command-lineargument, Show the Configuration Dialog.
+</font></td></tr>
+
+<tr>
+<td><font color="00ff00"><a href="#Screensaver">" -s"</a></font></td>
+<td><font color="00ff00">
+This argument is added by the System, if the Screensaver should be shown. your program have to build a black, screensize window,
+(or anything it want to make) and should run in a loop, until the mouse, or a key was pressed. Then it should exit
+</font></td></tr>
+
+<tr>
+<td><font color="00ff00"><a href="#Preview">" -p"</a></font></td>
+<td><font color="00ff00">
+This is a very special argument and it is followed by a number which is a digital representation of a handle to a window.
+This argument is called by Windows, when the Screensaver is shown in the small little Window in the Display-Settings-Dialog
+</font></td></tr>
+</table>
+
+<a name="Configuration">
+<Center><h3><b><a href="#Content" alt="back to contents">Configurations Dialog</a></b></h3></center>
+Here is the part of the Screensaver which is responsible for the Configuration Dialog:
+<a name="Registry">
+<Center><h3><b><a href="#Content" alt="back to contents">How to use the Registry</a></b></h3></center>
+The Registry is used to save the User Configuration Data for your Screensaver
+<a name="Screensaver">
+<Center><h3><b><a href="#Content" alt="back to contents">The Screensaver</a></b></h3></center>
+Here is the Part of the Screensaver Initialisation
+<a name="DirectDraw">
+<Center><h3><b><a href="#Content" alt="back to contents">DirectDraw Initialization</a></b></h3></center>
+This is very difficult and I am rather not sure how this works..So you should look for more tutorials about DirectX
+<a name="Preview">
+<Center><h3><b><a href="#Content" alt="back to contents">The Preview Window</a></b></h3></center>
+This is the very small Window for previewing the Screensaver..
+
+<br>
+You can mail any comments or questions to me: <br>
+<a href="mailto:burning_Thornbush@example.com"onMouseOver="if(document.all){strOrgColor=this.style.color;this.style.color='#00ffbb'}" onMouseOut="if(document.all){this.style.color=strOrgColor}">
+<img src="images/Email3.gif" border=0 align=absmiddle><b>burning_Thornbush@example.com</b></a>
+<br>
+</BODY>
+</HTML>

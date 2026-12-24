@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<HTML>
+<HEAD>
+<meta charset="utf-8">
+<TITLE>
+Entering The Matrix
+</TITLE>
+<script language="JavaScript">
+aktiv = window.setInterval("Farbe()",1000);
+<!--
+i = 0, farbe = 1;
+function Farbe()
+{
+  if(farbe==1)
+  { 
+    window.clearInterval(aktiv); 
+    document.bgColor="#007744"; farbe=2; 
+    aktiv = window.setInterval("Farbe()",Math.random()*30);
+  }  else
+  { 
+    window.clearInterval(aktiv); 
+    document.bgColor="#000400"; farbe=1; 
+    aktiv = window.setInterval("Farbe()",Math.random()*8000);  }  
+} 
+//-->
+</script>
+
+</HEAD>
+
+<BODY bgColor=#000400 BACKGROUND="images/matrix_background.gif" alink=33ff33 vlink=55dd22 link=22bb44>
+<FONT face=verdana color=#32cd32>
+<b>User Registration</b><br>
+If you want to register I can inform you about the next releases of my screensaver, additionally you can send 
+some comments to me, or you can write something about you so I can learn more about the users of my Screensaver
+<br><br>
+<font color="ffff00"><b>
+
+</b></font>
+
+<form onsubmit="return false">
+<table border=0>
+<tr><td>
+	<img src="images/UserReg.gif" border=0>
+</td><td>
+	<table border=0>
+	<input type=hidden name="sent" value="sent">
+	<tr><td><font color="00ff00">Name:</td><td><input type=text disabled name=name maxlength=45></td></tr>
+	<tr><td><font color="00ff00">Email:</td><td><input type=text disabled name=Email maxlength=50></td></tr>
+	<tr><td valign=top><font color="00ff00">Comment:</td><td><textarea disabled  name=Comment rows=4 cols=35></textarea></td></tr>
+	<tr><td colspan=2 align=right><input type=submit disabled value="register me!" id=submit1 name=submit1></td></tr>
+	</table>
+</td></tr>
+</table>
+<a href="mailto:burning_Thornbush@example.com"onMouseOver="if(document.all){strOrgColor=this.style.color;this.style.color='#00ffbb'}" onMouseOut="if(document.all){this.style.color=strOrgColor}">
+<br><img src="images/Email3.gif" border=0 align=absmiddle><b>burning_Thornbush@example.com</b></a><br>
+</BODY>
+</HTML>
