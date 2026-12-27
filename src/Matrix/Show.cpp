@@ -756,7 +756,7 @@ void Show::initGlyphTable(const DWORD* sheet, int sheetW)
 	}
 	m_denseGlyphs.clear();
 	for (int n=0;n<MATRIX_GLYPHS;n++)
-		if (m_glyphLight[n][LEVELS]>=m_meanLight[LEVELS])
+		if (m_glyphLight[n][LEVELS-1]>=m_meanLight[LEVELS-1])
 			m_denseGlyphs.push_back(n);
 }
 
@@ -764,7 +764,9 @@ int Show::nearestLevel(int glyph, float light)
 {
 	const float* have=m_glyphLight[glyph];
 	int q=0;
-	while (q<LEVELS && light>(have[q]+have[q+1])/2) q++;
+	// The picture stops one level below the brightest: that one fades to white
+	// for the glowing writers and would look like glossy highlights on a face.
+	while (q<LEVELS-1 && light>(have[q]+have[q+1])/2) q++;
 	return q;
 }
 
@@ -850,8 +852,10 @@ void Show::renderFaces()
 				float fx=px-ix, fy=py-iy;
 				const float* q=m_pic+iy*PICTURE_W+ix;
 				v=(q[0]*(1-fx)+q[1]*fx)*(1-fy) + (q[PICTURE_W]*(1-fx)+q[PICTURE_W+1]*fx)*fy;
-				v*=LEVELS;
-				int lv=std::min((int)v,LEVELS-1);
+				// white in the picture is the brightest level the picture uses
+				// (nearestLevel), not the white glow level above it
+				v*=LEVELS-1;
+				int lv=std::min((int)v,LEVELS-2);
 				v=m_meanLight[lv]+(m_meanLight[lv+1]-m_meanLight[lv])*(v-lv);
 			}
 			m_dither[cy*Width+cx]=v;
@@ -867,13 +871,14 @@ void Show::renderFaces()
 			if (rand()%200==0)				// a few picture glyphs change now and then
 				pickGlyphs(i);
 			// too bright for a thin glyph: use the denser one, until it is clearly dark enough again
-			float most=m_glyphLight[m_faceGlyph[i]][LEVELS];
+			float most=m_glyphLight[m_faceGlyph[i]][LEVELS-1];	// the brightest level the picture uses
 			if (want>most) m_faceUseDense[i]=true;
 			else if (want<most*0.7f) m_faceUseDense[i]=false;
 
 			int q=nearestLevel(PictureGlyph(i),want);
 			m_faceLevel[i]=(unsigned char)q;
 			float err=want-m_glyphLight[PictureGlyph(i)][q];
+			if (q==LEVELS-1 && err>0) err=0;	// as bright as it gets: do not pass the rest on
 			if (cx+1<Width && m_dither[i+1]!=OUTSIDE)					m_dither[i+1]		+=err*7/16;
 			if (cy+1<Height){
 				if (cx>0 && m_dither[i+Width-1]!=OUTSIDE)				m_dither[i+Width-1]	+=err*3/16;
