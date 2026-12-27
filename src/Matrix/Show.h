@@ -49,6 +49,12 @@ private:
 	static bool filmRain() { return !CRegistry::MatrixShow[REGISTRY_RAIN_1999]; }
 	void stepFilmRain();			// next frame of m_film with the current settings
 	void drawFilmRain();			// ... and onto the screen
+	static bool s_rainEnding;		// the rain is running out before a show without rain
+	static int s_rainOutCount;		// Clone mode: screens that are empty already
+	bool m_rainOutBegun, m_rainOutDone;	// this screen: on its way / empty and waiting for the others
+	bool rainOut();					// call per frame; true when the screen is empty
+	// the telephone or the message comes next: these start on a black screen
+	static bool typedShowFollows() { return CRegistry::MatrixShow[REGISTRY_PHONE] || CRegistry::MatrixShow[REGISTRY_MESSAGE]; }
 	bool m_rainRunning;				// false: the next rain show starts with an empty screen
 	void startRain();				// lets the rain begin at the top, if it is not running yet
 	float fillSpeed();
@@ -90,7 +96,8 @@ private:
 	float m_meanLight[LEVELS+1];	// average over all glyphs: the brightness the picture aims for
 	std::vector<int> m_denseGlyphs;	// glyphs that can show the brightest spots
 	void initGlyphTable(const DWORD* sheet, int sheetW);
-	unsigned char* m_faceShown;		// per cell: already revealed by the rain
+	unsigned char* m_faceShown;		// per cell, film rain: 0 = not written yet .. 255 = fully there;
+									// 1999 rain: start delay of its fade-in
 	DWORD m_facesStart;				// timeGetTime() at show start, 0 = not running
 	bool  m_facesClearing;
 	bool  m_facesDone;				// this screen is cleared and waits for the others

@@ -39,11 +39,13 @@ public:
 		LEVEL_DIM_LO=2,     LEVEL_DIM_HI=5,			// characters written dark
 		FLIP_FRAMES=4,				// a flipping character changes this often
 		FREE_ROWS=3,				// rows a clearer must be down before the next writer starts
+		END_ROWS=4,					// length of a streak that runs out
+		HURRY_ROWS=8,				// in a hurry, a writer may follow the one before this close
 		LANE_COLUMNS=6,				// width of the busy groups and quiet lanes, about
 		LANE_FRAMES=600				// they change this often (15 seconds)
 	};
 
-	FilmRain() : m_w(0), m_h(0), m_glyphs(1), m_frame(0), m_finishing(false) {}
+	FilmRain() : m_w(0), m_h(0), m_glyphs(1), m_frame(0), m_finishing(false), m_hurry(false), m_hurrySpeed(0) {}
 
 	void init(int w, int h, int glyphs)
 	{
@@ -65,6 +67,7 @@ public:
 	{
 		m_frame=0;
 		m_finishing=false;
+		m_hurry=false;
 		for (int x=0;x<m_w;x++){
 			Column& c=m_cols[x];
 			c.writers.clear();
@@ -72,13 +75,25 @@ public:
 			c.firstAt=spreadFrames>1 ? rand()%spreadFrames : 0;
 			c.firstSpeed=slow+(fast-slow)*(rand()%101)/100.0f;
 			c.started=false;
+			c.hurried=true;
 		}
 		newLanes();
 		for (int x=0;x<m_w;x++)
 			m_cols[x].busy=m_cols[x].busyNext;
 	}
 
-	// no new writers; the streaks on screen run out, at least this fast
+	// In a hurry every column, the quiet lanes too, gets one writer right away,
+	// at least this fast: the Faces show writes its picture this way.
+	void hurry(float rowsPerFrame)
+	{
+		m_hurry=true;
+		m_hurrySpeed=rowsPerFrame;
+		for (int x=0;x<m_w;x++) m_cols[x].hurried=false;
+	}
+	void calm()		{ m_hurry=false; }
+
+	// No new writers; the streaks on screen run out, at least this fast. Their
+	// clearers catch up with the writers, so a long streak does not take longer.
 	void finish(float rowsPerFrame)
 	{
 		m_finishing=true;
@@ -93,7 +108,7 @@ public:
 	{
 		for (int x=0;x<m_w;x++)
 			for (size_t i=0;i<m_cols[x].writers.size();i++)
-				if ((int)m_cols[x].writers[i].y-m_cols[x].writers[i].length<m_h)
+				if ((int)m_cols[x].writers[i].y-(int)m_cols[x].writers[i].length<m_h)
 					return false;
 		return true;
 	}
@@ -111,7 +126,7 @@ public:
 			// writers whose streak and bar have left the screen
 			for (size_t i=c.writers.size();i-->0;){
 				const Writer& w=c.writers[i];
-				if ((int)w.y-w.length-w.bar>=m_h)
+				if ((int)w.y-(int)w.length-w.bar>=m_h)
 					c.writers.erase(c.writers.begin()+i);
 			}
 		}
@@ -129,12 +144,19 @@ public:
 				}
 				continue;
 			}
-			if (!isFree(x) || rand()%10000>=(int)(s.density*30*c.busy))
+			bool eager= m_hurry && !c.hurried;
+			float busy= eager ? 1.0f : c.busy;
+			int density= eager ? (int)FILM_DENSITY_MAX : s.density;
+			if (!isFree(x,eager) || rand()%10000>=(int)(density*30*busy))
 				continue;
+			float speed= eager && c.speed<m_hurrySpeed ? m_hurrySpeed : c.speed;
 			float y=(float)-(rand()%3);
-			spawn(x,c.speed,y,s,false);
-			if (x+1<m_w && m_cols[x+1].started && rand()%100<s.twin && isFree(x+1))
-				spawn(x+1,c.speed,y-(float)(rand()%2),s,false);
+			spawn(x,speed,y,s,false);
+			c.hurried=true;
+			if (x+1<m_w && m_cols[x+1].started && rand()%100<s.twin && isFree(x+1,eager)){
+				spawn(x+1,speed,y-(float)(rand()%2),s,false);
+				m_cols[x+1].hurried=true;
+			}
 		}
 	}
 
@@ -151,7 +173,7 @@ private:
 	{
 		float y;			// row of the writer, may be above or below the screen
 		float speed;		// rows per frame
-		int   length;		// rows between writer and clearer
+		float length;		// rows between writer and clearer
 		int   bar;			// rows of black that follow the clearer (Faces show)
 		int   written;		// last row that got its character
 		bool  glow, fade;
@@ -164,10 +186,12 @@ private:
 		float firstSpeed;
 		bool  started;
 		float busy, busyNext;	// 0..1: how readily this column gets a new writer, now and soon
+		bool  hurried;			// it has got its writer since hurry()
 	};
 
 	int m_w, m_h, m_glyphs, m_frame;
-	bool m_finishing;
+	bool m_finishing, m_hurry;
+	float m_hurrySpeed;
 	std::vector<Column> m_cols;
 	std::vector<unsigned char> m_glyph;		// character standing in the cell
 	std::vector<unsigned char> m_base;		// level it was written with
@@ -195,12 +219,14 @@ private:
 		}
 	}
 
-	bool isFree(int x) const
+	bool isFree(int x, bool eager) const
 	{
 		const Column& c=m_cols[x];
-		for (size_t i=0;i<c.writers.size();i++)
-			if ((int)c.writers[i].y-c.writers[i].length<FREE_ROWS)
+		for (size_t i=0;i<c.writers.size();i++){
+			const Writer& w=c.writers[i];
+			if (eager ? (int)w.y<HURRY_ROWS : (int)w.y-(int)w.length<FREE_ROWS)
 				return false;
+		}
 		return true;
 	}
 
@@ -211,9 +237,9 @@ private:
 		w.speed=speed;
 		// one streak in four is short: its clearer starts soon after the writer
 		if (!first && rand()%4==0)
-			w.length=between(4,m_h/4>4 ? m_h/4 : 4);
+			w.length=(float)between(4,m_h/4>4 ? m_h/4 : 4);
 		else
-			w.length=between(m_h/3>4 ? m_h/3 : 4, m_h+m_h/3);
+			w.length=(float)between(m_h/3>4 ? m_h/3 : 4, m_h+m_h/3);
 		w.bar=between(m_h/5,m_h*7/10);
 		w.written=(int)y-1;
 		w.glow=rand()%100<s.glow;
@@ -224,6 +250,10 @@ private:
 	void moveWriter(int x, Writer& w, const FilmRainSettings& s)
 	{
 		w.y+=w.speed;
+		if (m_finishing && w.length>END_ROWS){			// the clearer catches up
+			w.length-=m_h/60.0f;
+			if (w.length<END_ROWS) w.length=(float)END_ROWS;
+		}
 		int head=(int)w.y;
 		if (w.y<0) head=-1;								// still above the screen
 		for (int r=w.written+1;r<=head;r++){			// new characters under the writer
@@ -235,7 +265,8 @@ private:
 			m_flip[i]=(unsigned char)(rand()%100<s.flip);
 		}
 		if (head>w.written) w.written=head;
-		int clearer=head-w.length;						// first row above the streak
+		int length=(int)w.length;
+		int clearer=head-length;						// first row above the streak
 		int top=clearer+1<0 ? 0 : clearer+1;
 		int bottom=head<m_h-1 ? head : m_h-1;
 		for (int r=top;r<=bottom;r++){
@@ -243,7 +274,7 @@ private:
 			int k=head-r;
 			int level=m_base[i];
 			if (w.fade)
-				level=(int)(level*(1.0f-(float)k/(float)(w.length+1))+0.5f);
+				level=(int)(level*(1.0f-(float)k/(float)(length+1))+0.5f);
 			if (m_flip[i] && (m_frame+r*7+x*3)%FLIP_FRAMES==0)
 				m_glyph[i]=(unsigned char)(rand()%m_glyphs);
 			if (k==0 && w.glow){

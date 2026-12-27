@@ -17,6 +17,8 @@ int Show::iShowType=0;
 int Show::m_iPrintManagerCount=0;
 int Show::iWindowIDCounter=0;
 int Show::s_facesDoneCount=0;
+bool Show::s_rainEnding=false;
+int Show::s_rainOutCount=0;
 
 Show::Show(int w, int h) : CScreen(w,h)
 {
@@ -28,6 +30,7 @@ Show::Show(int w, int h) : CScreen(w,h)
 	flareReset();
 	iOldType=-1;
 	m_rainRunning=false;
+	m_rainOutBegun=m_rainOutDone=false;
 	intPause=iShowType=0;
 	ResetPrintManager();
 	initMessage();
@@ -108,6 +111,44 @@ void Show::stepFilmRain()
 	s.twin=CRegistry::RainTwin;
 	s.density=CRegistry::RainDensity;
 	m_film.step(s);
+}
+
+// Lets the rain run out before a show that starts on a black screen.
+// Call it every frame instead of the rain show; true: the screen is empty.
+bool Show::rainOut()
+{
+	// Clone mode: an empty screen waits until every screen is empty, because
+	// the show order (iShowType) is shared by all of them.
+	if (m_rainOutDone && s_rainOutCount>0)
+		return false;
+	m_rainOutDone=false;		// count is back at 0: a new run has started
+	s_rainEnding=true;
+	if (!m_rainOutBegun){
+		m_rainOutBegun=true;
+		for (int x=0;x<Width;x++) m_ptrLines[x].Finish(fillSpeed());
+		m_film.finish(Height/(float)FILL_FALL_MAX);
+	}
+	bool empty=true;
+	SetCrypto(true);
+	if (filmRain()){
+		drawFilmRain();
+		empty=m_film.empty();
+	}else for (int x=0;x<Width;x++){
+		drawRainColumn(x);
+		if (m_ptrLines[x].GetPosY()>0) empty=false;
+	}
+	SetCrypto(false);
+	Print(-1,-1,"");			// no cursor
+	if (!empty)
+		return false;
+	m_rainOutBegun=false;
+	m_rainOutDone=true;
+	m_rainRunning=false;		// the next rain starts at the top
+	if (++s_rainOutCount<iWindowIDCounter)
+		return false;			// others are still running out
+	s_rainOutCount=0;			// last one: on to the next show
+	s_rainEnding=false;
+	return true;
 }
 
 void Show::drawFilmRain()
@@ -685,6 +726,10 @@ bool Show::ShowTitle(bool fullscreen)	//Fullscreen means without matrix in Backg
 #define RAIN_GAIN_MIN	1.3f	// and one screen height above it
 #define FACES_FADEIN	15000	// ms for the picture to fade in under the rain
 #define FACES_FADEOUT	3000	// ms at the end
+// film rain: the writers write the picture
+#define FACES_WRITE_FRAMES	200		// a writer that writes the picture crosses the screen at least this fast
+#define FACES_WRITE_ROWS	3		// rows behind a writer that count as "just written"
+#define FACES_WRITE_STEP	32		// a written cell reaches its brightness in 255/32 frames
 
 #define PI_F			3.14159265f
 
@@ -904,8 +949,15 @@ bool Show::ShowFaces()
 	if (m_facesStart==0){
 		m_facesStart=timeGetTime();
 		m_facesClearing=false;
-		// per cell a random start delay for the fade-in (0..255 = 0..40% of it)
-		for (int i=0;i<Width*Height;i++) m_faceShown[i]=(unsigned char)(rand()%256);
+		if (filmRain()){
+			// nothing of the picture is there yet: the writers write it. Every
+			// column gets one right away, so no part has to wait long.
+			memset(m_faceShown,0,Width*Height);
+			m_film.hurry(Height/(float)FACES_WRITE_FRAMES);
+		}else{
+			// per cell a random start delay for the fade-in (0..255 = 0..40% of it)
+			for (int i=0;i<Width*Height;i++) m_faceShown[i]=(unsigned char)(rand()%256);
+		}
 		for (int x=0;x<Width;x++){
 			Gap g={ 0, 2, 0, Height*(GAP_MIN+(GAP_MAX-GAP_MIN)*(rand()%101)/100.0f), 0, 0, 0 };
 			m_gaps[x]=g;
@@ -934,6 +986,9 @@ bool Show::ShowFaces()
 	UpdateArea->bottom=Height;
 
 	bool film=filmRain();
+	int elapsed=(int)(timeGetTime()-m_facesStart);
+	float endFade= !m_facesClearing ? 1 : (fade>0 ? fade : 0);
+	int unwritten=0;
 	if (film){
 		stepFilmRain();
 		if (!m_film.empty()) done=false;			// streaks are still falling
@@ -972,11 +1027,28 @@ bool Show::ShowFaces()
 				close=1-(headRow-y)/(float)Height;
 				bar=inGap(x,y,headRow);
 			}
-			// this cell's fade: starts after its delay, then rises to full
-			float delay=m_faceShown[i]/255.0f*0.4f;
-			float f=(fade-delay)/(1.0f-0.4f);
-			if (f<0) f=0;
-			if (f>1) f=1;
+			float f;					// how much of the picture is there in this cell, 0..1
+			if (film){
+				// A writer that comes by writes the picture into the cell. A cell
+				// that no writer has reached after a while appears by itself.
+				unsigned char& shown=m_faceShown[i];
+				if (shown==0 && !m_facesClearing){
+					bool late= elapsed>FACES_FADEIN*(0.6f+0.4f*((i*37+11)%101)/100.0f);
+					if ((live && m_film.rowsBehindHead(x,y)<=FACES_WRITE_ROWS) || late)
+						shown=1;
+					else
+						unwritten++;
+				}
+				if (shown>0 && shown<255)
+					shown=(unsigned char)std::min(255,shown+FACES_WRITE_STEP);
+				f=shown/255.0f*endFade;
+			}else{
+				// this cell's fade: starts after its delay, then rises to full
+				float delay=m_faceShown[i]/255.0f*0.4f;
+				f=(fade-delay)/(1.0f-0.4f);
+				if (f<0) f=0;
+				if (f>1) f=1;
+			}
 			int pic=(int)(m_faceLevel[i]*f+0.5f);	// 0 = black, else level+1
 			if (live){											// live rain trail here
 				// The bright head stays as it is. Behind it runs the whole string, and
@@ -995,13 +1067,16 @@ bool Show::ShowFaces()
 				SetCell(x,y,GLYPH_SPACE<<LEVEL_BITS);
 			}else if (pic>0){
 				SetCell(x,y,(PictureGlyph(i)<<LEVEL_BITS)|(pic-1));
-			}else if (f>0 || m_facesClearing){
+			}else if (film || f>0 || m_facesClearing){
 				// black here now: remove what the moving picture left behind
 				// (f==0: not faded in yet, the old rain may still stand)
 				SetCell(x,y,GLYPH_SPACE<<LEVEL_BITS);
 			}
 		}
 	}
+
+	if (film && unwritten==0)
+		m_film.calm();				// the picture is written: back to the normal rain
 
 	if (done){
 		m_facesStart=0;
@@ -1070,13 +1145,25 @@ void Show::TheMatrixShow(int /*dTime*/)
 			// fall through
 		case 3:
 			if (CRegistry::MatrixShow[REGISTRY_CODE]) {
+				if (s_rainEnding){				// the rain runs out, then the next show
+					if (rainOut()){
+						nextShow();
+						iShowType=4;
+					}
+					break;
+				}
 				nextType	=	ShowTheMatrix();
 				if (nextType )
 				{
-						// keep the rain on screen when Faces or Code+Title follows:
-						// Faces grows out of the running rain (soft blend-in)
-						nextShow(!CRegistry::MatrixShow[REGISTRY_TITLE] && !CRegistry::MatrixShow[REGISTRY_FACE]);
+					// keep the rain on screen when Faces or Code+Title follows:
+					// Faces grows out of the running rain
+					bool rainStays= CRegistry::MatrixShow[REGISTRY_TITLE] || CRegistry::MatrixShow[REGISTRY_FACE];
+					if (!rainStays && typedShowFollows())
+						rainOut();				// starts it
+					else{
+						nextShow(!rainStays);
 						iShowType=4;
+					}
 				}
 				break;
 			} else
@@ -1096,12 +1183,23 @@ void Show::TheMatrixShow(int /*dTime*/)
 			// fall through
 		case 5:
 			if (CRegistry::MatrixShow[REGISTRY_CODE] && CRegistry::MatrixShow[REGISTRY_TITLE]) {
+				if (s_rainEnding){				// the rain runs out, then the next show
+					if (rainOut()){
+						nextShow();
+						iShowType=1;
+					}
+					break;
+				}
 				ShowTheMatrix(false);
 				nextType	=	ShowTitle(false);
 				if (nextType )
 				{
+					if (typedShowFollows())
+						rainOut();				// starts it
+					else{
 						nextShow();
 						iShowType=1;
+					}
 				}
 			}
 			else
