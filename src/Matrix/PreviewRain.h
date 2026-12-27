@@ -1,40 +1,49 @@
-// PreviewRain.h: code rain for the small preview monitor in the Windows
-// screensaver settings. Real glyphs would be far too big there, so every
-// "character" is a random pattern of 2x2 pixels.
+// PreviewRain.h: the code rain in small, for the preview monitor in the Windows
+// screensaver settings and for the "Rain" tab of our own settings. It is the
+// real rain engine on a small grid. Real glyphs would be far too big there, so
+// every character is a pattern of 2x2 pixels.
 //////////////////////////////////////////////////////////////////////
 #ifndef PREVIEWRAIN_H_INCLUDED
 #define PREVIEWRAIN_H_INCLUDED
 
 #include <windows.h>
-#include <stdlib.h>
 #include <vector>
+#include "FilmRain.h"
 #include "Screen.h"		// for the colours
 
 class PreviewRain
 {
 public:
-	// draws one frame; w and h are the size of the preview window
-	void paint(HDC hdc, int w, int h)
+	// Draws one frame; w and h are the size of the preview window.
+	// classic: the 1999 rain, where the characters fall with their string.
+	void paint(HDC hdc, int w, int h, FilmRainSettings s, bool classic)
 	{
 		if (w<=0 || h<=0) return;
 		if (w!=m_w || h!=m_h) init(w,h);
-		m_pixels.assign(m_pixW*m_pixH,0);
-		for (int x=0;x<m_cols;x++){
-			Drop& d=m_drops[x];
-			int before=(int)d.head;
-			d.head+=d.speed;
-			for (int y=before+1;y<=(int)d.head;y++)		// new characters under the head
-				if (y>=0 && y<m_rows) m_cells[y*m_cols+x]=pattern();
-			for (int i=0;i<d.length;i++){
-				int y=(int)d.head-i;
-				if (y<0 || y>=m_rows) continue;
-				if (rand()%60==0) m_cells[y*m_cols+x]=pattern();
-				// bright head, then a trail that fades to black
-				int level= i==0 ? LEVELS-1 : (LEVELS-4)*(d.length-i)/d.length;
-				drawCell(x,y,m_cells[y*m_cols+x],CScreen::LevelColour(level,15));
-			}
-			if ((int)d.head-d.length>=m_rows) restart(d,rand()%10);
+		if (classic){					// the 1999 rain knows none of these
+			s.glow=100;
+			s.fade=s.dim=s.flip=s.twin=0;
+			s.density=FILM_DENSITY_MAX;
 		}
+		m_rain.step(s);
+		m_pixels.assign(m_pixW*m_pixH,0);
+		for (int y=0;y<m_rows;y++)
+			for (int x=0;x<m_cols;x++){
+				int level=m_rain.level(x,y);
+				if (level==FilmRain::NONE) continue;
+				int bits=m_rain.glyph(x,y)+1;
+				if (classic){
+					int k=m_rain.rowsBehindHead(x,y);
+					bits=(x*31+k*17)%15+1;			// depends on the place in the string, not on the cell
+					level= k==0 ? LEVELS-1 : 7;
+				}
+				DWORD colour=CScreen::LevelColour(level,15);
+				for (int i=0;i<4;i++){
+					int px=x*CELL+(i&1), py=y*CELL+(i>>1);
+					if ((bits>>i&1) && px<m_pixW && py<m_pixH)
+						m_pixels[py*m_pixW+px]=colour;
+				}
+			}
 		BITMAPINFO bi; ZeroMemory(&bi,sizeof(bi));
 		bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
 		bi.bmiHeader.biWidth=m_pixW;
@@ -48,43 +57,21 @@ public:
 
 private:
 	enum { CELL=3 };				// 2x2 pixels and a gap
-	struct Drop { float head, speed; int length; };
+	FilmRain m_rain;
 	int m_w=0, m_h=0, m_zoom=1;		// zoom: whole-number enlargement for big previews
 	int m_pixW=0, m_pixH=0, m_cols=0, m_rows=0;
 	std::vector<DWORD> m_pixels;
-	std::vector<unsigned char> m_cells;		// 4 bits per cell, one per pixel
-	std::vector<Drop> m_drops;
-
-	static unsigned char pattern(){ return (unsigned char)(1+rand()%15); }	// never empty
-
-	void restart(Drop& d, int delay)
-	{
-		d.head=(float)-delay;
-		d.speed=0.25f+(rand()%75)/100.0f;		// rows per frame
-		d.length=m_rows/3+rand()%(m_rows/2+1)+2;
-	}
 
 	void init(int w, int h)
 	{
-		srand(GetTickCount());
 		m_w=w; m_h=h;
-		m_zoom=w/200+1;
+		m_zoom=w/250+1;
 		m_pixW=(w+m_zoom-1)/m_zoom;
 		m_pixH=(h+m_zoom-1)/m_zoom;
 		m_cols=m_pixW/CELL+1;
 		m_rows=m_pixH/CELL+1;
-		m_cells.assign(m_cols*m_rows,0);
-		m_drops.resize(m_cols);
-		for (int x=0;x<m_cols;x++) restart(m_drops[x],rand()%m_rows);
-	}
-
-	void drawCell(int cx, int cy, unsigned char bits, DWORD colour)
-	{
-		for (int i=0;i<4;i++){
-			int x=cx*CELL+(i&1), y=cy*CELL+(i>>1);
-			if ((bits>>i&1) && x<m_pixW && y<m_pixH)
-				m_pixels[y*m_pixW+x]=colour;
-		}
+		m_rain.init(m_cols,m_rows,15);		// 15 patterns: every 2x2 pattern but the empty one
+		m_rain.restart(60,m_rows/90.0f,m_rows/30.0f);
 	}
 };
 

@@ -12,6 +12,7 @@
 #include <windows.h>
 #include <regstr.h>
 #include <string>
+#include "FilmRain.h"
 #define REGSTR_PATH ("Software\\burning_Thornbush\\Matrix Screensaver")
 
 #define REGISTRY_TITLE		0
@@ -53,6 +54,7 @@ public:
 	// film rain: how often things happen, per cent (density: 1..FILM_DENSITY_MAX)
 	static int RainGlow, RainFade, RainDim, RainFlip, RainTwin, RainDensity;
 	static void InitRainDefaults();
+	static FilmRainSettings RainSettings();
 	static char Message[1024];
 	static void InitDefaults();
 	static void WriteRegistry();

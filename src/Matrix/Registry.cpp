@@ -4,7 +4,6 @@
 
 #include "Registry.h"
 #include "Colours.h"
-#include "FilmRain.h"
 #include <lmcons.h>
 //////////////////////////////////////////////////////////////////////
 // Konstruktion/Destruktion
@@ -181,6 +180,12 @@ void CRegistry::InitRainDefaults()
 	RainFlip=33;
 	RainTwin=20;
 	RainDensity=15;
+}
+
+FilmRainSettings CRegistry::RainSettings()
+{
+	FilmRainSettings s={ RainGlow, RainFade, RainDim, RainFlip, RainTwin, RainDensity };
+	return s;
 }
 
 void CRegistry::InitDefaults()

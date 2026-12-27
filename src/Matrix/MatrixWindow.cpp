@@ -33,7 +33,7 @@ void MatrixWindow::paintPreview(HDC hdc)
 {
 	RECT rc;
 	GetClientRect(hWnd,&rc);
-	Preview.paint(hdc,rc.right,rc.bottom);
+	Preview.paint(hdc,rc.right,rc.bottom,CRegistry::RainSettings(),CRegistry::MatrixShow[REGISTRY_RAIN_1999]!=0);
 }
 void MatrixWindow::paintPreviewFirstFrame(HDC hdc)
 {

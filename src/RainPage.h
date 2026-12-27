@@ -9,9 +9,8 @@
 #include <commctrl.h>
 #include <stdio.h>
 #include "resource.h"
-#include "Matrix/FilmRain.h"
+#include "Matrix/PreviewRain.h"
 #include "Matrix/Registry.h"
-#include "Matrix/Screen.h"		// for the colours
 
 #define RAIN_TIMER		2
 #define RAIN_FRAME_MS	25		// same frame rate as the show
@@ -28,60 +27,7 @@ static const struct { int id; int* value; int lo, hi; const char* unit; } RAIN_S
 #define RAIN_SLIDER_COUNT	((int)(sizeof(RAIN_SLIDERS)/sizeof(RAIN_SLIDERS[0])))
 #define RAIN_VALUE_ID(slider)	((slider)+10)		// the number beside a slider
 
-// The preview: the real rain engine on a small grid. Real glyphs would be too
-// big, so every character is a pattern of 2x2 pixels, as in the Windows preview.
-static struct RainPreview
-{
-	enum { CELL=3 };				// 2x2 pixels and a gap
-	FilmRain rain;
-	int w, h, zoom, pixW, pixH, cols, rows;
-	std::vector<DWORD> pixels;
-
-	void init(int width, int height)
-	{
-		w=width; h=height;
-		zoom= width>=300 ? 2 : 1;
-		pixW=(w+zoom-1)/zoom;
-		pixH=(h+zoom-1)/zoom;
-		cols=pixW/CELL+1;
-		rows=pixH/CELL+1;
-		rain.init(cols,rows,15);		// 15 patterns: every 2x2 pattern but the empty one
-		rain.restart(60,rows/90.0f,rows/30.0f);
-	}
-
-	// one frame; classic: the 1999 rain, where the characters fall with their string
-	void paint(HDC hdc, const FilmRainSettings& s, bool classic)
-	{
-		if (w<=0 || h<=0) return;
-		rain.step(s);
-		pixels.assign(pixW*pixH,0);
-		for (int y=0;y<rows;y++)
-			for (int x=0;x<cols;x++){
-				int level=rain.level(x,y);
-				if (level==FilmRain::NONE) continue;
-				int bits=rain.glyph(x,y)+1;
-				if (classic){
-					int k=rain.rowsBehindHead(x,y);
-					bits=(x*31+k*17)%15+1;				// depends on the place in the string, not on the cell
-					level= k==0 ? LEVELS-1 : 7;
-				}
-				DWORD colour=CScreen::LevelColour(level,15);
-				for (int i=0;i<4;i++){
-					int px=x*CELL+(i&1), py=y*CELL+(i>>1);
-					if ((bits>>i&1) && px<pixW && py<pixH)
-						pixels[py*pixW+px]=colour;
-				}
-			}
-		BITMAPINFO bi; ZeroMemory(&bi,sizeof(bi));
-		bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
-		bi.bmiHeader.biWidth=pixW;
-		bi.bmiHeader.biHeight=-pixH;		// top-down
-		bi.bmiHeader.biPlanes=1;
-		bi.bmiHeader.biBitCount=32;
-		bi.bmiHeader.biCompression=BI_RGB;
-		StretchDIBits(hdc,0,0,pixW*zoom,pixH*zoom,0,0,pixW,pixH,&pixels[0],&bi,DIB_RGB_COLORS,SRCCOPY);
-	}
-} g_rainPreview;
+static PreviewRain g_rainPreview;	// the real rain engine on a small grid
 
 static int rainSlider(HWND dlg, int i)
 {
@@ -121,22 +67,16 @@ static void rainFromDlg(HWND dlg)		// controls -> settings
 	CRegistry::MatrixShow[REGISTRY_RAIN_1999]=rainClassic(dlg);
 }
 
-static void rainPaintPreview(HWND dlg, HDC hdc)
+static void rainPaintPreview(HWND dlg)
 {
-	FilmRainSettings s;
-	s.glow=rainSlider(dlg,0);
-	s.fade=rainSlider(dlg,1);
-	s.dim=rainSlider(dlg,2);
-	s.flip=rainSlider(dlg,3);
-	s.twin=rainSlider(dlg,4);
-	s.density=rainSlider(dlg,5);
-	bool classic=rainClassic(dlg);
-	if (classic){					// the 1999 rain knows none of these
-		s.glow=100;
-		s.fade=s.dim=s.flip=s.twin=0;
-		s.density=FILM_DENSITY_MAX;
-	}
-	g_rainPreview.paint(hdc,s,classic);
+	FilmRainSettings s={ rainSlider(dlg,0), rainSlider(dlg,1), rainSlider(dlg,2),
+	                     rainSlider(dlg,3), rainSlider(dlg,4), rainSlider(dlg,5) };
+	HWND preview=GetDlgItem(dlg,IDC_RAIN_PREVIEW);
+	RECT rc;
+	GetClientRect(preview,&rc);
+	HDC hdc=GetDC(preview);
+	g_rainPreview.paint(hdc,rc.right,rc.bottom,s,rainClassic(dlg));
+	ReleaseDC(preview,hdc);
 }
 
 // mouse-over hint on a control that is switched on
@@ -172,9 +112,6 @@ static INT_PTR CALLBACK RainPageProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 			rainAddHint(dlg,IDC_RAIN_1999,
 				"The original rain of this screensaver. Written in 1999 after seeing the film once in the cinema, "
 				"so the characters fall with their string. In the film they stand still.");
-			RECT rc;
-			GetClientRect(GetDlgItem(dlg,IDC_RAIN_PREVIEW),&rc);
-			g_rainPreview.init(rc.right,rc.bottom);
 		}
 		return TRUE;
 	case WM_HSCROLL:				// a slider was moved
@@ -182,10 +119,7 @@ static INT_PTR CALLBACK RainPageProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 		return TRUE;
 	case WM_TIMER:
 		if (wp==RAIN_TIMER){
-			HWND preview=GetDlgItem(dlg,IDC_RAIN_PREVIEW);
-			HDC hdc=GetDC(preview);
-			rainPaintPreview(dlg,hdc);
-			ReleaseDC(preview,hdc);
+			rainPaintPreview(dlg);
 			return TRUE;
 		}
 		break;

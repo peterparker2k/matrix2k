@@ -103,14 +103,7 @@ void Show::startRain()
 // The film rain: the characters stand still, writers walk down the columns.
 void Show::stepFilmRain()
 {
-	FilmRainSettings s;
-	s.glow=CRegistry::RainGlow;
-	s.fade=CRegistry::RainFade;
-	s.dim=CRegistry::RainDim;
-	s.flip=CRegistry::RainFlip;
-	s.twin=CRegistry::RainTwin;
-	s.density=CRegistry::RainDensity;
-	m_film.step(s);
+	m_film.step(CRegistry::RainSettings());
 }
 
 // Lets the rain run out before a show that starts on a black screen.
