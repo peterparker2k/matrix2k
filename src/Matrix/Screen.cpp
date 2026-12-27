@@ -161,11 +161,21 @@ void CScreen::SetColour(COLORREF colour)
 static const int s_levelPeak[LEVELS]={ 16, 32, 48, 64, 80, 96, 112, 128,
                                        149, 160, 176, 198, 208, 224, 240, 254 };
 
+// The brightest level fades to white: most in the core of a character, not
+// at its soft edges. That gives the glowing characters of the film.
+#define GLOW_WHITE	0.6f
+
 DWORD CScreen::LevelColour(int level, int grey)
 {
 	int t=(grey*s_levelPeak[level]*31 + 15*255/2)/(15*255);	// 0..31
 	const unsigned char* c=s_gradient[t];
-	return (c[0]<<16)|(c[1]<<8)|c[2];
+	if (level<LEVELS-1)
+		return (c[0]<<16)|(c[1]<<8)|c[2];
+	float white=GLOW_WHITE*grey/15.0f;
+	int rgb[3];
+	for (int i=0;i<3;i++)
+		rgb[i]=(int)(c[i]+(255-c[i])*white+0.5f);
+	return (rgb[0]<<16)|(rgb[1]<<8)|rgb[2];
 }
 
 // Reads the 16-grey glyph area of sprites.bmp once, generates LEVELS coloured
