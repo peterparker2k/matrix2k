@@ -11,6 +11,7 @@
 
 #include "Screen.h"
 #include "FaceCamera.h"
+#include "FilmRain.h"
 
 class Show : public CScreen
 {
@@ -43,7 +44,11 @@ private:
 	int iOldType;
 	int MessageRows;
 	static int m_iPrintManagerCount;
-	CStringLine *m_ptrLines;
+	CStringLine *m_ptrLines;		// the rain of the 1999 version
+	FilmRain m_film;				// the rain as the film draws it
+	static bool filmRain() { return !CRegistry::MatrixShow[REGISTRY_RAIN_1999]; }
+	void stepFilmRain();			// next frame of m_film with the current settings
+	void drawFilmRain();			// ... and onto the screen
 	bool m_rainRunning;				// false: the next rain show starts with an empty screen
 	void startRain();				// lets the rain begin at the top, if it is not running yet
 	float fillSpeed();

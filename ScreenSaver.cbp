@@ -75,6 +75,7 @@
 		<Unit filename="src/BaseWindow.h" />
 		<Unit filename="src/FacesPage.h" />
 		<Unit filename="src/Matrix/FaceCamera.h" />
+		<Unit filename="src/Matrix/FilmRain.h" />
 		<Unit filename="src/Matrix/MatrixWindow.cpp" />
 		<Unit filename="src/Matrix/MatrixWindow.h" />
 		<Unit filename="src/Matrix/Registry.cpp" />
@@ -85,6 +86,7 @@
 		<Unit filename="src/Matrix/Show.h" />
 		<Unit filename="src/Matrix/StringLine.cpp" />
 		<Unit filename="src/Matrix/StringLine.h" />
+		<Unit filename="src/RainPage.h" />
 		<Unit filename="src/ScreensaverApp.cpp" />
 		<Unit filename="src/ScreensaverApp.h" />
 		<Unit filename="src/ScreensaverWindow.cpp" />

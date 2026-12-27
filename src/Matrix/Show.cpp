@@ -23,6 +23,7 @@ Show::Show(int w, int h) : CScreen(w,h)
 	m_ptrLines = new CStringLine[Width];
 	for (int x=0; x<Width;x++)
 		m_ptrLines[x].SetHeight(Height);
+	m_film.init(Width,Height,MATRIX_GLYPHS);
 	m_swRow=m_swLeft=m_swTotal=0;
 	flareReset();
 	iOldType=-1;
@@ -92,7 +93,32 @@ void Show::startRain()
 		return;
 	for (int x=0;x<Width;x++)
 		m_ptrLines[x].Restart(rand()%FILL_SPREAD,fillSpeed());
+	m_film.restart(FILL_SPREAD,Height/(float)FILL_FALL_MAX,Height/(float)FILL_FALL_MIN);
 	m_rainRunning=true;
+}
+
+// The film rain: the characters stand still, writers walk down the columns.
+void Show::stepFilmRain()
+{
+	FilmRainSettings s;
+	s.glow=CRegistry::RainGlow;
+	s.fade=CRegistry::RainFade;
+	s.dim=CRegistry::RainDim;
+	s.flip=CRegistry::RainFlip;
+	s.twin=CRegistry::RainTwin;
+	s.density=CRegistry::RainDensity;
+	m_film.step(s);
+}
+
+void Show::drawFilmRain()
+{
+	stepFilmRain();
+	for (int y=0;y<Height;y++)
+		for (int x=0;x<Width;x++){
+			int level=m_film.level(x,y);
+			SetCell(x,y, level==FilmRain::NONE ? GLYPH_SPACE<<LEVEL_BITS
+			                                   : (m_film.glyph(x,y)<<LEVEL_BITS)|level);
+		}
 }
 
 bool Show::ShowTheMatrix(bool timeout)
@@ -107,7 +133,9 @@ bool Show::ShowTheMatrix(bool timeout)
 	UpdateArea->right=Width;
 	UpdateArea->bottom=Height;
 
-	for (int x=0;x<Width;x++)
+	if (filmRain())
+		drawFilmRain();
+	else for (int x=0;x<Width;x++)
 	{
 		VPrint(x,0,m_ptrLines[x].DisplayString(),0);
 		y=2*Height-m_ptrLines[x].GetPosY();
@@ -889,8 +917,10 @@ bool Show::ShowFaces()
 	// the end: no new strings, the last ones run out while the picture fades away
 	int over=(int)(timeGetTime()-m_facesStart)-CRegistry::FaceSeconds*1000;
 	if (over>0){
-		if (!m_facesClearing)
+		if (!m_facesClearing){
 			for (int x=0;x<Width;x++) m_ptrLines[x].Finish(fillSpeed());
+			m_film.finish(Height/(float)FILL_FALL_MAX);
+		}
 		m_facesClearing=true;
 		fade=1-over/(float)FACES_FADEOUT;
 	}
@@ -903,40 +933,65 @@ bool Show::ShowFaces()
 	UpdateArea->right=Width;
 	UpdateArea->bottom=Height;
 
+	bool film=filmRain();
+	if (film){
+		stepFilmRain();
+		if (!m_film.empty()) done=false;			// streaks are still falling
+	}
 	for (int x=0;x<Width;x++)
 	{
-		int rainRows=drawRainColumn(x);	// below: old leftovers, not live rain
-		// row of the bright head; runs on below the screen once the drop has left it
-		int headRow=2*Height-m_ptrLines[x].GetPosY();
-		moveGap(x,headRow);
-		if (m_ptrLines[x].GetPosY()>0) done=false;	// this string is still falling
+		int rainRows=0, headRow=0;
+		if (!film){
+			rainRows=drawRainColumn(x);	// below: old leftovers, not live rain
+			// row of the bright head; runs on below the screen once the drop has left it
+			headRow=2*Height-m_ptrLines[x].GetPosY();
+			moveGap(x,headRow);
+			if (m_ptrLines[x].GetPosY()>0) done=false;	// this string is still falling
+		}
 		// combine rain and picture: each cell shows the brighter of the two
 		for (int y=0;y<Height;y++){
 			int i=y*Width+x;
-			int cell=GetChar(x,y);
+			// what the rain has in this cell
+			bool live, bar, plain;		// plain: a normal character, no bright head
+			int glyph, rain;			// rain: 0 = black, else level+1
+			float close;				// 1 at the head .. 0 one screen above
+			if (film){
+				int level=m_film.level(x,y);
+				live= level!=FilmRain::NONE;
+				glyph=m_film.glyph(x,y);
+				rain=level+1;
+				plain=!m_film.isHead(x,y);
+				close=1-m_film.rowsBehindHead(x,y)/(float)Height;
+				bar=m_film.inBar(x,y);
+			}else{
+				int cell=GetChar(x,y);
+				glyph=cell>>LEVEL_BITS;
+				rain=(cell&LEVEL_MASK)+1;
+				live= y<rainRows && glyph!=GLYPH_SPACE;
+				plain= rain<=INTENSITY_TO_LEVEL(0)+1;
+				close=1-(headRow-y)/(float)Height;
+				bar=inGap(x,y,headRow);
+			}
 			// this cell's fade: starts after its delay, then rises to full
 			float delay=m_faceShown[i]/255.0f*0.4f;
 			float f=(fade-delay)/(1.0f-0.4f);
 			if (f<0) f=0;
 			if (f>1) f=1;
 			int pic=(int)(m_faceLevel[i]*f+0.5f);	// 0 = black, else level+1
-			if (y<rainRows && (cell>>LEVEL_BITS)!=GLYPH_SPACE){	// live rain trail here
+			if (live){											// live rain trail here
 				// The bright head stays as it is. Behind it runs the whole string, and
 				// the picture decides how bright its characters are: a bit brighter than
 				// the picture itself, most of all near the head, but black stays black.
 				// Beside the picture it is normal code rain.
 				// While fading in (f<1) the Matrix Code trail blends over to that.
-				int glyph=cell>>LEVEL_BITS;
-				int rain=(cell&LEVEL_MASK)+1;			// 0 = black, else level+1
-				if (rain<=INTENSITY_TO_LEVEL(0)+1 && m_faceLight[i]!=OUTSIDE){
-					float close=1-(headRow-y)/(float)Height;	// 1 at the head .. 0 one screen above
+				if (plain && m_faceLight[i]!=OUTSIDE){
 					if (close<0) close=0;
 					float gain=RAIN_GAIN_MIN+(RAIN_GAIN_HEAD-RAIN_GAIN_MIN)*close;
 					int lit= glyph<MATRIX_GLYPHS ? nearestLevel(glyph,m_faceLight[i]*gain) : 0;
 					rain=(int)(rain*(1-f)+lit*f+0.5f);
 				}
 				SetCell(x,y, rain>0 ? (glyph<<LEVEL_BITS)|(rain-1) : GLYPH_SPACE<<LEVEL_BITS);
-			}else if (inGap(x,y,headRow)){
+			}else if (bar){
 				SetCell(x,y,GLYPH_SPACE<<LEVEL_BITS);
 			}else if (pic>0){
 				SetCell(x,y,(PictureGlyph(i)<<LEVEL_BITS)|(pic-1));

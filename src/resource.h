@@ -5,6 +5,7 @@
 #define IDI_ICON                        101
 #define IDD_DIALOG                      102
 #define IDD_FACES                       104
+#define IDD_RAIN                        106
 #define LOGO_01                         103
 #define IDB_SPRITES                     105
 #define ID_SOUND_DIAL                   115
@@ -42,6 +43,16 @@
 #define IDC_FACE_HOLD                   1044
 #define IDC_FACE_PREVIEW                1045
 #define IDC_FACE_DEFAULT                1046
+#define IDC_RAIN_PREVIEW                1050
+#define IDC_RAIN_GLOW                   1051
+#define IDC_RAIN_FADE                   1052
+#define IDC_RAIN_DIM                    1053
+#define IDC_RAIN_FLIP                   1054
+#define IDC_RAIN_TWIN                   1055
+#define IDC_RAIN_DENSITY                1056
+#define IDC_RAIN_1999                   1057
+#define IDC_RAIN_DEFAULT                1058
+// 1061..1066: the numbers beside the sliders (slider id + 10)
 
 // Next default values for new objects
 // 
@@ -49,7 +60,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        122
 #define _APS_NEXT_COMMAND_VALUE         40001
-#define _APS_NEXT_CONTROL_VALUE         1050
+#define _APS_NEXT_CONTROL_VALUE         1070
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

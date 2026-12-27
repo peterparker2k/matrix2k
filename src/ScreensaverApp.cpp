@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 #include "ScreensaverApp.h"
 #include "FacesPage.h"
+#include "RainPage.h"
 #include "Matrix/Colours.h"
 #include <commdlg.h>
 #include <shellapi.h>
@@ -119,16 +120,44 @@ int ScreensaverApp::run()
 	return retVal;
 }
 
+// Tells Windows that the screensaver works in the real pixels of every monitor.
+// Without this, Windows hands out reduced sizes on a scaled screen (175% etc.)
+// and stretches the picture: blurry, no picture in the small preview monitor,
+// and a second screen with another scaling stays empty in Virtual mode.
+// The functions are looked up by name, so older Windows versions still start.
+static void useRealPixels()
+{
+	HMODULE user=GetModuleHandle("user32.dll");
+	typedef BOOL (WINAPI *SETCONTEXT)(HANDLE);
+	SETCONTEXT setContext= user ? (SETCONTEXT)(void*)GetProcAddress(user,"SetProcessDpiAwarenessContext") : NULL;
+	if (setContext && (setContext((HANDLE)(INT_PTR)-4)		// per monitor, version 2: Windows 10 from 2017
+	                || setContext((HANDLE)(INT_PTR)-3)))	// per monitor
+		return;
+	HMODULE shcore=LoadLibrary("shcore.dll");				// Windows 8.1
+	typedef HRESULT (WINAPI *SETAWARENESS)(int);
+	SETAWARENESS setAwareness= shcore ? (SETAWARENESS)(void*)GetProcAddress(shcore,"SetProcessDpiAwareness") : NULL;
+	if (setAwareness && setAwareness(2)==S_OK)				// 2: per monitor
+		return;
+	typedef BOOL (WINAPI *SETAWARE)(void);
+	SETAWARE setAware= user ? (SETAWARE)(void*)GetProcAddress(user,"SetProcessDPIAware") : NULL;	// Vista
+	if (setAware)
+		setAware();
+}
+
 // this is the static initialize phase is called via constructor
 // Has to occur BEFORE init()
 // manages to detect Multimonitorsystems, and ScreensaverMode..
 void ScreensaverApp::initialize()
 {
 	iScreensaverMode=InterpreteCommandLine();
+	// before anything asks for a screen size. The settings dialog stays as it is:
+	// Windows scales it as a whole.
+	if (iScreensaverMode!=SS_MODE_CONFIG)
+		useRealPixels();
 
 	BOOL	blnCloneMode=CRegistry::MatrixShow[REGISTRY_CLONE];
 
-	EnumDisplayMonitors(GetDC(NULL),NULL,MonitorEnum, (LPARAM)&blnCloneMode);
+	EnumDisplayMonitors(NULL,NULL,MonitorEnum, (LPARAM)&blnCloneMode);	// all monitors, in screen coordinates
 
 	SetCursor(NULL);
 
@@ -167,7 +196,7 @@ float facesAspect()
 	return aspect;
 }
 
-// The settings are a property sheet with the tabs "General" and "Faces".
+// The settings are a property sheet with the tabs "General", "Rain" and "Faces".
 int ScreensaverApp::showSettings()
 {
 	// loaded by hand, so the project needs no extra library
@@ -181,23 +210,26 @@ int ScreensaverApp::showSettings()
 	if (initControls)
 		((void (WINAPI *)())(void*)initControls)();
 
-	PROPSHEETPAGEA page[2];
+	const int PAGES=3;
+	PROPSHEETPAGEA page[PAGES];
 	ZeroMemory(page,sizeof(page));
-	for (int i=0;i<2;i++){
+	for (int i=0;i<PAGES;i++){
 		page[i].hInstance=GetModuleHandle(NULL);
 	}
 	page[0].pszTemplate=MAKEINTRESOURCEA(IDD_DIALOG);
 	page[0].pfnDlgProc=DialogProc;
-	page[1].pszTemplate=MAKEINTRESOURCEA(IDD_FACES);
-	page[1].pfnDlgProc=FacesPageProc;
+	page[1].pszTemplate=MAKEINTRESOURCEA(IDD_RAIN);
+	page[1].pfnDlgProc=RainPageProc;
+	page[2].pszTemplate=MAKEINTRESOURCEA(IDD_FACES);
+	page[2].pfnDlgProc=FacesPageProc;
 
 	// pages one by one: this works with every version (size) of the structure
 	typedef HPROPSHEETPAGE (WINAPI *CREATEPAGEFUNC)(LPCPROPSHEETPAGEA);
 	CREATEPAGEFUNC createPage=(CREATEPAGEFUNC)(void*)GetProcAddress(lib,"CreatePropertySheetPageA");
 	if (!createPage)
 		return GetLastError();
-	HPROPSHEETPAGE handle[2];
-	for (int i=0;i<2;i++){
+	HPROPSHEETPAGE handle[PAGES];
+	for (int i=0;i<PAGES;i++){
 		page[i].dwSize=PROPSHEETPAGEA_V1_SIZE;
 		handle[i]=createPage(&page[i]);
 		if (!handle[i])
@@ -212,7 +244,7 @@ int ScreensaverApp::showSettings()
 	head.hInstance=GetModuleHandle(NULL);
 	head.pszIcon=MAKEINTRESOURCEA(IDI_ICON);
 	head.pszCaption="The Matrix Screensaver Configuration";
-	head.nPages=2;
+	head.nPages=PAGES;
 	head.phpage=handle;
 
 	s_settingsOk=false;
@@ -303,14 +335,18 @@ INT_PTR CALLBACK ScreensaverApp::DialogProc(HWND hDlg, UINT uMsg, WPARAM wParam,
 					return TRUE;
 				case ID_DEFAULT:
 					{
-						// this tab only: the route has its own button on the Faces tab
+						// this tab only: the Faces and Rain tabs have their own buttons
 						std::string points=CRegistry::FacePoints;
 						int mode=CRegistry::FaceMode, tilt=CRegistry::FaceTilt;
 						int seconds=CRegistry::FaceSeconds, hold=CRegistry::FaceHoldMs;
+						int rain[RAIN_SLIDER_COUNT], classic=CRegistry::MatrixShow[REGISTRY_RAIN_1999];
+						for (int i=0;i<RAIN_SLIDER_COUNT;i++) rain[i]=*RAIN_SLIDERS[i].value;
 						CRegistry::InitDefaults();
 						CRegistry::FacePoints=points;
 						CRegistry::FaceMode=mode; CRegistry::FaceTilt=tilt;
 						CRegistry::FaceSeconds=seconds; CRegistry::FaceHoldMs=hold;
+						for (int i=0;i<RAIN_SLIDER_COUNT;i++) *RAIN_SLIDERS[i].value=rain[i];
+						CRegistry::MatrixShow[REGISTRY_RAIN_1999]=classic;
 					}
 					initDlg(hDlg);
 					return TRUE;

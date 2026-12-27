@@ -28,6 +28,8 @@
 #define REGISTRY_ACT_TIME	11
 #define REGISTRY_MTX_GLITCH	12
 #define REGISTRY_FLARES		13
+#define REGISTRY_RAIN_1999	14	// the rain of the 1999 version: the characters fall with their string
+#define REGISTRY_SWITCHES	15
 
 #define FACE_SECONDS_MIN	20
 #define FACE_SECONDS_MAX	600
@@ -38,7 +40,7 @@ class CRegistry
 public:
 	static char* getMessage();
 
-	static int MatrixShow[14] ;
+	static int MatrixShow[REGISTRY_SWITCHES] ;
 	static char TelNo[11];		// up to 10 digits
 	static std::string FacePoints;	// Faces camera points "x,y,r;x,y,r;..." in picture pixels
 	static int Colour;			// index in COLOUR_PRESETS or COLOUR_CUSTOM
@@ -48,6 +50,9 @@ public:
 	static int FaceSeconds;		// time until the clearing rain starts
 	static int FaceHoldMs;		// pause on each point
 	static void InitFaceDefaults();
+	// film rain: how often things happen, per cent (density: 1..FILM_DENSITY_MAX)
+	static int RainGlow, RainFade, RainDim, RainFlip, RainTwin, RainDensity;
+	static void InitRainDefaults();
 	static char Message[1024];
 	static void InitDefaults();
 	static void WriteRegistry();

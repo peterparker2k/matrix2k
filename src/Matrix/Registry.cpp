@@ -4,6 +4,7 @@
 
 #include "Registry.h"
 #include "Colours.h"
+#include "FilmRain.h"
 #include <lmcons.h>
 //////////////////////////////////////////////////////////////////////
 // Konstruktion/Destruktion
@@ -24,6 +25,7 @@ static const struct { const char* name; int index; int standard; } SWITCHES[]={
 	{ "MSG_ORIG",	REGISTRY_MSG_ORIG,	TRUE },
 	{ "ACT_TIME",	REGISTRY_ACT_TIME,	FALSE },
 	{ "MTX_GLITCH",	REGISTRY_MTX_GLITCH,FALSE },
+	{ "RAIN_1999",	REGISTRY_RAIN_1999,	FALSE },
 };
 const int SWITCH_COUNT=sizeof(SWITCHES)/sizeof(SWITCHES[0]);
 
@@ -35,12 +37,18 @@ static const struct { const char* name; int* value; int lo, hi; } NUMBERS[]={
 	{ "FACE_TILT",		&CRegistry::FaceTilt,		0,					1 },
 	{ "FACE_SECONDS",	&CRegistry::FaceSeconds,	FACE_SECONDS_MIN,	FACE_SECONDS_MAX },
 	{ "FACE_HOLD",		&CRegistry::FaceHoldMs,		0,					20000 },
+	{ "RAIN_GLOW",		&CRegistry::RainGlow,		0,					100 },
+	{ "RAIN_FADE",		&CRegistry::RainFade,		0,					100 },
+	{ "RAIN_DIM",		&CRegistry::RainDim,		0,					100 },
+	{ "RAIN_FLIP",		&CRegistry::RainFlip,		0,					100 },
+	{ "RAIN_TWIN",		&CRegistry::RainTwin,		0,					100 },
+	{ "RAIN_DENSITY",	&CRegistry::RainDensity,	1,					FILM_DENSITY_MAX },
 };
 const int NUMBER_COUNT=sizeof(NUMBERS)/sizeof(NUMBERS[0]);
 
 #define FACEPOINTS_DEFAULT "125,53,5;134,49,45;229,66,37;34,61,33"
 
-int  CRegistry::MatrixShow[14];			// filled by InitDefaults
+int  CRegistry::MatrixShow[REGISTRY_SWITCHES];	// filled by InitDefaults
 char CRegistry::Message[1024];
 char CRegistry::TelNo[11];
 std::string CRegistry::FacePoints=FACEPOINTS_DEFAULT;
@@ -50,6 +58,13 @@ int CRegistry::FaceMode=0;
 int CRegistry::FaceTilt=1;
 int CRegistry::FaceSeconds=90;
 int CRegistry::FaceHoldMs=1500;
+// the film rain as it looks in the opening of the film
+int CRegistry::RainGlow=75;
+int CRegistry::RainFade=50;
+int CRegistry::RainDim=40;
+int CRegistry::RainFlip=33;
+int CRegistry::RainTwin=20;
+int CRegistry::RainDensity=15;
 
 // The read functions keep the current value if it is missing or not valid
 static void readNumber(HKEY key, const char* name, int& value, int lo, int hi)
@@ -157,11 +172,23 @@ void CRegistry::InitFaceDefaults()
 	FaceHoldMs=1500;
 }
 
+void CRegistry::InitRainDefaults()
+{
+	MatrixShow[REGISTRY_RAIN_1999]=FALSE;
+	RainGlow=75;
+	RainFade=50;
+	RainDim=40;
+	RainFlip=33;
+	RainTwin=20;
+	RainDensity=15;
+}
+
 void CRegistry::InitDefaults()
 {
 	for (int i=0;i<SWITCH_COUNT;i++)
 		MatrixShow[SWITCHES[i].index]=SWITCHES[i].standard;
 	InitFaceDefaults();
+	InitRainDefaults();
 	Colour=0;
 	strcpy(Message, messageTo("Neo").c_str());
 	strcpy(TelNo, "3525550690");
