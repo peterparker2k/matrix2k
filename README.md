@@ -2,8 +2,8 @@
 
 [![Build](https://github.com/peterparker2k/matrix2k/actions/workflows/build.yml/badge.svg)](https://github.com/peterparker2k/matrix2k/actions/workflows/build.yml)
 
-A Matrix screensaver for Windows: falling code, the phone trace, *Hello Neo*,
-and faces that appear out of the rain.
+A Matrix screensaver for Windows: the code rain as in the first film, the phone
+trace, *Hello Neo*, and faces that appear out of the rain.
 
 First released in summer 1999, shortly after the first movie. Still raining.
 
@@ -40,9 +40,13 @@ signed, so Windows may warn you about it.
 The rain comes in green, blue, red, amber, purple, white or any **color** you
 pick yourself.
 
+The **Rain** tab sets how the code rain behaves, with a small live preview. The
+rain works as in the first film: My version of the rain of the 1999 version, written
+from memory after one viewing, is one checkbox away.
+
 The **Faces** tab has an editor for the camera's route: click to add a point,
 drag to move it, use the mouse wheel to change its size, right-click to delete
-it. *Preview path* shows the camera's moves right in the dialog.
+it. 
 
 ## History
 
@@ -55,6 +59,7 @@ it. *Preview path* shows the camera's moves right in the dialog.
 | 2020 | V2.23: better drawing across screens of different sizes |
 | 2026 | V2.27: 64-bit, the Faces show with its route editor, light flares, much faster drawing |
 | 2026 | V2.28: choose your color, clearer settings, code rain in the preview, faster fill and clear, 40 FPS, new Faces route |
+| 2026 | V2.30: the rain as in the first film, with its own settings tab; sharp on scaled screens; the rain writes the Faces picture |
 
 The original website from 1999 to 2002 is preserved at
 [peterparker2k.github.io/matrix2k/thornbush](https://peterparker2k.github.io/matrix2k/thornbush/),
@@ -82,9 +87,11 @@ Both create `Release\matrix_reloaded.scr`.
 | `src/Matrix/Show.cpp` | the shows and their order |
 | `src/Matrix/Screen.cpp` | character grid, brightness levels, flares, drawing |
 | `src/Matrix/FaceCamera.h` | camera route of the Faces show |
-| `src/Matrix/StringLine.cpp` | one column of rain |
+| `src/Matrix/FilmRain.h` | the code rain as in the film |
+| `src/Matrix/StringLine.cpp` | one column of the 1999 rain |
 | `src/Matrix/Registry.cpp` | saved settings |
 | `src/FacesPage.h` | route editor in the settings |
+| `src/RainPage.h` | Rain tab of the settings |
 | `src/ScreensaverApp.cpp` | start, monitors, settings dialog |
 | `res/` | dialogs, icon, glyph images and sounds |
 
